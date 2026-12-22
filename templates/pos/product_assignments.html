@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Assign Products{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pa-container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    .pa-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .pa-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+    .pa-row form { display: flex; gap: 8px; align-items: flex-start; }
+    .supplier-input { border: 1px solid #ced4da; border-radius: 6px; padding: 8px; font: inherit; min-width: 200px; }
+    .pa-label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #495057; }
+    .pa-row button { border: 0; border-radius: 6px; padding: 9px 14px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pa-container">
+    <header class="pa-header">
+        <h1><i class="fas fa-user-tag"></i> Assign Products</h1>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Admin dashboard</a>
+    </header>
+    {% for product in products %}
+    <div class="pa-row">
+        <strong>{{ product.name }}</strong>
+        <form method="post" action="{% url 'update_product_assignment' product.pk %}">
+            {% csrf_token %}
+            <label class="pa-label">Employees {{ product.assign_form.assigned_to }}</label>
+            <label class="pa-label">Suppliers {{ product.assign_form.suppliers }}</label>
+            <label class="pa-label">Pieces per tray {{ product.assign_form.tray_size }}</label>
+            <button type="submit">Save</button>
+        </form>
+    </div>
+    {% empty %}
+    <p>No products yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}

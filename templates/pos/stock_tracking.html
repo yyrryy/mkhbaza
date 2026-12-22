@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}Daily Stock{% endblock %}
+
+{% block extra_css %}
+<style>
+    .st-container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .st-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .st-header h1 { font-size: 1.5rem; }
+    .st-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .st-btn { padding: 8px 16px; border: none; border-radius: 8px; font-weight: 600; text-decoration: none; background: #e9ecef; color: #495057; font-size: 0.875rem; }
+    .st-btn.primary { background: #d4a373; color: #fff; }
+    .st-card { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; overflow-x: auto; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    .st-card table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+    .st-card th, .st-card td { padding: 10px 14px; border-bottom: 1px solid #f1f3f5; text-align: left; white-space: nowrap; }
+    .st-card thead { background: #f8f9fa; }
+    .st-card .num { text-align: center; }
+    .group-start { border-left: 2px solid #e9ecef; }
+    .st-cat { font-size: .75rem; color: #868e96; }
+    .up { color: #2d6a4f; font-weight: 600; }
+    .down { color: #dc3545; font-weight: 600; }
+    .muted { color: #adb5bd; }
+    .st-input { width: 80px; padding: 6px 8px; border: 1px solid #ced4da; border-radius: 6px; text-align: center; }
+    .st-note { color: #6c757d; font-size: .8rem; margin-top: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="st-container">
+    {% csrf_token %}
+    <div class="st-header">
+        <h1><i class="fas fa-chart-line"></i> Daily Production &amp; Stock</h1>
+        <div class="st-actions">
+            <a href="{% url 'admin_dashboard' %}" class="st-btn"><i class="fas fa-arrow-left"></i> Back</a>
+            <a href="?date={{ prev_day|date:'Y-m-d' }}" class="st-btn">&laquo;</a>
+            <form method="get"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" onchange="this.form.submit()" class="st-btn"></form>
+            {% if next_day %}<a href="?date={{ next_day|date:'Y-m-d' }}" class="st-btn">&raquo;</a>{% endif %}
+            <button class="st-btn primary" id="saveBtn" onclick="saveStock()"><i class="fas fa-save"></i> Save</button>
+        </div>
+    </div>
+
+    <div class="st-card">
+        <table>
+            <thead>
+                <tr>
+                    <th rowspan="2">Product</th>
+                    <th colspan="3" class="num group-start">Produced</th>
+                    <th colspan="3" class="num group-start">Remaining</th>
+                </tr>
+                <tr>
+                    <th class="num group-start">{{ day|date:"D d/m" }}</th>
+                    <th class="num">{{ last_week|date:"D d/m" }}</th>
+                    <th class="num">Diff</th>
+                    <th class="num group-start">{{ day|date:"D d/m" }}</th>
+                    <th class="num">{{ last_week|date:"D d/m" }}</th>
+                    <th class="num">Diff</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr>
+                    <td>{{ r.product.name }}<div class="st-cat">{{ r.product.category.name }}{% if r.product.tray_size %} · {{ r.product.tray_size }}/tray{% endif %}</div></td>
+                    <td class="num group-start">{%% if r.product.tray_size %%}<input type="number" step="any" min="0" class="st-tray" data-size="{{ r.product.tray_size }}" placeholder="trays" style="width:60px"> {%% endif %%}<input type="number" step="any" min="0" class="st-input" data-field="produced" data-product="{{ r.product.id }}" value="{% if r.produced is not None %}{{ r.produced|floatformat:"-2" }}{% endif %}"></td>
+                    <td class="num">{% if r.produced_prev is None %}<span class="muted">–</span>{% else %}{{ r.produced_prev|floatformat:"-2" }}{% endif %}</td>
+                    <td class="num {% if r.produced_diff is None or r.produced_diff == 0 %}muted{% elif r.produced_diff > 0 %}up{% else %}down{% endif %}">{% if r.produced_diff is None %}–{% else %}{% if r.produced_diff > 0 %}+{% endif %}{{ r.produced_diff|floatformat:"-2" }}{% endif %}</td>
+                    <td class="num group-start">{%% if r.product.tray_size %%}<input type="number" step="any" min="0" class="st-tray" data-size="{{ r.product.tray_size }}" placeholder="trays" style="width:60px"> {%% endif %%}<input type="number" step="any" min="0" class="st-input" data-field="remaining" data-product="{{ r.product.id }}" value="{% if r.remaining is not None %}{{ r.remaining|floatformat:"-2" }}{% endif %}"></td>
+                    <td class="num">{% if r.remaining_prev is None %}<span class="muted">–</span>{% else %}{{ r.remaining_prev|floatformat:"-2" }}{% endif %}</td>
+                    <td class="num {% if r.remaining_diff is None or r.remaining_diff == 0 %}muted{% elif r.remaining_diff > 0 %}down{% else %}up{% endif %}">{% if r.remaining_diff is None %}–{% else %}{% if r.remaining_diff > 0 %}+{% endif %}{{ r.remaining_diff|floatformat:"-2" }}{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7">No active products.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="st-note">Enter what was produced and what remained unsold at the end of the day, then Save. More remaining than the same day last week (red) suggests overproduction.</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.querySelectorAll('.st-tray').forEach(t => t.addEventListener('input', () => {
+        const pieces = t.parentElement.querySelector('.st-input');
+        pieces.value = t.value === '' ? '' : +(t.value * t.dataset.size).toFixed(2);
+    }));
+    function saveStock() {
+        const map = {};
+        document.querySelectorAll('.st-input').forEach(i => {
+            (map[i.dataset.product] = map[i.dataset.product] || {product_id: i.dataset.product})[i.dataset.field] = i.value;
+        });
+        const btn = document.getElementById('saveBtn');
+        btn.disabled = true;
+        fetch("{% url 'save_stock_tracking' %}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value},
+            body: JSON.stringify({date: "{{ day|date:'Y-m-d' }}", entries: Object.values(map)})
+        }).then(r => r.json()).then(d => {
+            if (d.success) location.reload();
+            else { alert(d.error || 'Error'); btn.disabled = false; }
+        }).catch(() => { alert('Network error'); btn.disabled = false; });
+    }
+</script>
+{% endblock %}

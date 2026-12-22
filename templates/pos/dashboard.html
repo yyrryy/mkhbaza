@@ -1,0 +1,377 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}POS - Bakery{% endblock %}
+
+{% block content %}
+<div class="pos-container">
+    <!-- Product Categories -->
+    <div class="categories-bar">
+        <button class="category-btn active" data-category="all">
+            <i class="fas fa-th"></i> All
+        </button>
+        {% for category in categories %}
+        <button class="category-btn" data-category="{{ category.id }}">
+            {{ category.name }}
+        </button>
+        {% endfor %}
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-bar">
+        <input type="text" id="product-search" placeholder="Search products..." autofocus>
+        <i class="fas fa-search"></i>
+    </div>
+
+    <!-- Products Grid -->
+    <div class="products-grid" id="products-grid">
+        {% for product in products %}
+        <div class="product-card" data-product-id="{{ product.id }}" data-price="{{ product.price }}">
+            <div class="product-image">
+                {% if product.image %}
+                <img src="{{ product.image.url }}" alt="{{ product.name }}" loading="lazy">
+                {% else %}
+                <i class="fas fa-cake"></i>
+                {% endif %}
+            </div>
+            <div class="product-info">
+                <div class="product-name">{{ product.name }}</div>
+                <div class="product-price">${{ product.price }}</div>
+                <div class="product-stock {% if product.is_low_stock %}low-stock{% endif %}">
+                    <i class="fas fa-box"></i> {{ product.stock_quantity }}
+                </div>
+            </div>
+            <button class="add-to-cart-btn" onclick="addToCart({{ product.id }}, '{{ product.name }}', {{ product.price }})">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Cart Bottom Sheet -->
+    <div class="cart-bottom-sheet" id="cart-bottom-sheet">
+        <div class="cart-header">
+            <h3><i class="fas fa-shopping-cart"></i> Cart</h3>
+            <span id="cart-item-count">0 items</span>
+        </div>
+        <div class="cart-items" id="cart-items">
+            <p class="empty-cart">Your cart is empty</p>
+        </div>
+        <div class="cart-total">
+            <div class="total-row">
+                <span>Total:</span>
+                <span id="cart-total">$0.00</span>
+            </div>
+        </div>
+        <div class="cart-actions">
+            <button class="btn btn-secondary" onclick="clearCart()">
+                <i class="fas fa-trash"></i> Clear
+            </button>
+            <button class="btn btn-primary" onclick="checkout()">
+                <i class="fas fa-credit-card"></i> Checkout
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Checkout Modal -->
+<div class="modal" id="checkout-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Checkout</h2>
+            <button class="close-btn" onclick="closeCheckout()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Customer Name</label>
+                <input type="text" id="customer-name" placeholder="Optional">
+            </div>
+            <div class="form-group">
+                <label>Customer Phone</label>
+                <input type="tel" id="customer-phone" placeholder="Optional">
+            </div>
+            <div class="form-group">
+                <label>Payment Method</label>
+                <select id="payment-method">
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="mobile">Mobile Payment</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Amount Paid</label>
+                <input type="number" id="paid-amount" step="0.01" placeholder="0.00">
+            </div>
+            <div class="order-summary">
+                <h4>Order Summary</h4>
+                <div class="summary-row">
+                    <span>Subtotal:</span>
+                    <span id="summary-subtotal">$0.00</span>
+                </div>
+                <div class="summary-row">
+                    <span>Tax:</span>
+                    <span>$0.00</span>
+                </div>
+                <div class="summary-row total-row">
+                    <span>Total:</span>
+                    <span id="summary-total">$0.00</span>
+                </div>
+                <div class="summary-row change-row">
+                    <span>Change:</span>
+                    <span id="summary-change">$0.00</span>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeCheckout()">Cancel</button>
+            <button class="btn btn-success" onclick="processPayment()">
+                <i class="fas fa-check"></i> Complete Sale
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let cart = [];
+    const CART_KEY = 'bakery_cart';
+
+    // Load cart from localStorage
+    function loadCart() {
+        const saved = localStorage.getItem(CART_KEY);
+        if (saved) {
+            cart = JSON.parse(saved);
+            updateCartUI();
+        }
+    }
+
+    // Save cart to localStorage
+    function saveCart() {
+        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    }
+
+    // Add to cart
+    function addToCart(productId, productName, price) {
+        const existing = cart.find(item => item.id === productId);
+        if (existing) {
+            existing.quantity += 1;
+        } else {
+            cart.push({ id: productId, name: productName, price: price, quantity: 1 });
+        }
+        saveCart();
+        updateCartUI();
+        showToast('Added to cart!', 'success');
+        
+        // Haptic feedback if available
+        if (navigator.vibrate) navigator.vibrate(50);
+    }
+
+    // Remove from cart
+    function removeFromCart(productId) {
+        cart = cart.filter(item => item.id !== productId);
+        saveCart();
+        updateCartUI();
+    }
+
+    // Update quantity
+    function updateQuantity(productId, delta) {
+        const item = cart.find(i => i.id === productId);
+        if (item) {
+            item.quantity += delta;
+            if (item.quantity <= 0) {
+                cart = cart.filter(i => i.id !== productId);
+            }
+            saveCart();
+            updateCartUI();
+        }
+    }
+
+    // Clear cart
+    function clearCart() {
+        cart = [];
+        saveCart();
+        updateCartUI();
+    }
+
+    // Update UI
+    function updateCartUI() {
+        const cartItems = document.getElementById('cart-items');
+        const cartTotal = document.getElementById('cart-total');
+        const itemCount = document.getElementById('cart-item-count');
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        
+        itemCount.textContent = `${cart.reduce((sum, item) => sum + item.quantity, 0)} items`;
+        cartTotal.textContent = `$${total.toFixed(2)}`;
+        
+        if (cart.length === 0) {
+            cartItems.innerHTML = '<p class="empty-cart">Your cart is empty</p>';
+            document.getElementById('cart-bottom-sheet').classList.remove('has-items');
+            return;
+        }
+        
+        document.getElementById('cart-bottom-sheet').classList.add('has-items');
+        cartItems.innerHTML = cart.map(item => `
+            <div class="cart-item">
+                <div class="cart-item-info">
+                    <div class="cart-item-name">${item.name}</div>
+                    <div class="cart-item-price">$${item.price.toFixed(2)} x ${item.quantity}</div>
+                </div>
+                <div class="cart-item-actions">
+                    <button onclick="updateQuantity(${item.id}, -1)">-</button>
+                    <span>${item.quantity}</span>
+                    <button onclick="updateQuantity(${item.id}, 1)">+</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // Checkout
+    function checkout() {
+        if (cart.length === 0) {
+            showToast('Cart is empty!', 'error');
+            return;
+        }
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        document.getElementById('summary-subtotal').textContent = `$${total.toFixed(2)}`;
+        document.getElementById('summary-total').textContent = `$${total.toFixed(2)}`;
+        document.getElementById('paid-amount').value = total.toFixed(2);
+        document.getElementById('paid-amount').oninput = calculateChange;
+        document.getElementById('checkout-modal').classList.add('active');
+    }
+
+    // Calculate change
+    function calculateChange() {
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const paid = parseFloat(document.getElementById('paid-amount').value) || 0;
+        const change = paid - total;
+        document.getElementById('summary-change').textContent = `$${Math.max(0, change).toFixed(2)}`;
+    }
+
+    // Process payment
+    function processPayment() {
+        const paidAmount = parseFloat(document.getElementById('paid-amount').value) || 0;
+        const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        
+        if (paidAmount < total) {
+            showToast('Insufficient payment!', 'error');
+            return;
+        }
+
+        const orderData = {
+            items: cart.map(item => ({
+                product_id: item.id,
+                quantity: item.quantity
+            })),
+            customer_name: document.getElementById('customer-name').value,
+            customer_phone: document.getElementById('customer-phone').value,
+            payment_method: document.getElementById('payment-method').value,
+            paid_amount: paidAmount
+        };
+
+        // Show loading state
+        const btn = document.querySelector('.modal-footer .btn-success');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+        fetch('/api/create-order/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCSRFToken(),
+            },
+            body: JSON.stringify(orderData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                clearCart();
+                closeCheckout();
+                showToast('Order completed! #' + data.order_number, 'success');
+                setTimeout(() => {
+                    window.location.href = `/order/success/${data.order_id}/`;
+                }, 1000);
+            } else {
+                showToast(data.error || 'Error processing order', 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Complete Sale';
+            }
+        })
+        .catch(error => {
+            showToast('Network error. Please try again.', 'error');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check"></i> Complete Sale';
+        });
+    }
+
+    // Close checkout modal
+    function closeCheckout() {
+        document.getElementById('checkout-modal').classList.remove('active');
+    }
+
+    // Get CSRF token
+    function getCSRFToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    }
+
+    // Toast notifications
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.innerHTML = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.classList.add('fade-out');
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    // Search and filter
+    document.addEventListener('DOMContentLoaded', function() {
+        loadCart();
+        
+        const searchInput = document.getElementById('product-search');
+        const categoryBtns = document.querySelectorAll('.category-btn');
+        const productCards = document.querySelectorAll('.product-card');
+
+        // Search functionality
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            productCards.forEach(card => {
+                const name = card.querySelector('.product-name').textContent.toLowerCase();
+                card.style.display = name.includes(searchTerm) ? '' : 'none';
+            });
+        });
+
+        // Category filter
+        categoryBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                categoryBtns.forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                const categoryId = this.dataset.category;
+                productCards.forEach(card => {
+                    if (categoryId === 'all' || card.dataset.category === categoryId) {
+                        card.style.display = '';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Ctrl + K for search
+            if (e.ctrlKey && e.key === 'k') {
+                e.preventDefault();
+                searchInput.focus();
+            }
+            // Esc to close modal
+            if (e.key === 'Escape') {
+                closeCheckout();
+            }
+        });
+    });
+</script>
+{% endblock %}

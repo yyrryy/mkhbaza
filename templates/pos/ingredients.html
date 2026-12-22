@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block title %}Ingredients{% endblock %}
+
+{% block extra_css %}
+<style>
+    .ing-container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    .ing-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .ing-panel { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .ing-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .ing-form label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .supplier-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
+    .ing-form .full { grid-column: 1 / -1; }
+    .ing-actions { display: flex; gap: 8px; grid-column: 1 / -1; }
+    .ing-actions button { border: 0; border-radius: 6px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .ing-actions .danger { background: #b02a37; }
+    .ing-errors { color: #b02a37; margin: 0 0 12px; }
+    .low { color: #b02a37; font-weight: 600; }
+    @media (max-width: 600px) { .ing-form { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ing-container">
+    <header class="ing-header">
+        <h1><i class="fas fa-carrot"></i> Ingredients</h1>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Admin dashboard</a>
+    </header>
+
+    <section class="ing-panel">
+        <h2>Add ingredient</h2>
+        {% if form.errors %}<div class="ing-errors" role="alert">{{ form.errors }}</div>{% endif %}
+        <form method="post" class="ing-form">
+            {% csrf_token %}
+            <div><label>Name</label>{{ form.name }}</div>
+            <div><label>Unit</label>{{ form.unit }}</div>
+            <div><label>Quantity in stock</label>{{ form.quantity }}</div>
+            <div><label>Low-stock threshold</label>{{ form.low_stock_threshold }}</div>
+            <div class="full"><label>Assign to employees</label>{{ form.assigned_to }}</div>
+            <div class="full"><label>Assign to suppliers</label>{{ form.suppliers }}</div>
+            <div class="ing-actions"><button type="submit"><i class="fas fa-plus"></i> Add</button></div>
+        </form>
+    </section>
+
+    {% for ing in ingredients %}
+    <section class="ing-panel">
+        <h2>{{ ing.name }} {% if ing.is_low %}<span class="low">(LOW)</span>{% endif %}</h2>
+        <form method="post" action="{% url 'update_ingredient' ing.pk %}" class="ing-form">
+            {% csrf_token %}
+            <div><label>Name</label>{{ ing.edit_form.name }}</div>
+            <div><label>Unit</label>{{ ing.edit_form.unit }}</div>
+            <div><label>Quantity in stock</label>{{ ing.edit_form.quantity }}</div>
+            <div><label>Low-stock threshold</label>{{ ing.edit_form.low_stock_threshold }}</div>
+            <div class="full"><label>Assign to employees</label>{{ ing.edit_form.assigned_to }}</div>
+            <div class="full"><label>Assign to suppliers</label>{{ ing.edit_form.suppliers }}</div>
+            <div class="ing-actions">
+                <button type="submit">Save</button>
+                <button type="submit" name="delete" value="1" class="danger" onclick="return confirm('Delete this ingredient?')">Delete</button>
+            </div>
+        </form>
+    </section>
+    {% empty %}
+    <p>No ingredients yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}

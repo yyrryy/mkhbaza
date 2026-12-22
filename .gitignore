@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+migrations/
+*.sqlite3
+*.log
+*.env
+*.bak
+*.swp
+*.swo
+*.tmp
+
+*.png
+*.jpg

@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block title %}Suppliers{% endblock %}
+
+{% block extra_css %}
+<style>
+    .suppliers-container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    .suppliers-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .suppliers-panel, .supplier-list { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .supplier-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .supplier-form label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .supplier-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
+    .supplier-form button { grid-column: 1 / -1; justify-self: start; border: 0; border-radius: 6px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .supplier-errors { color: #b02a37; margin: 0 0 12px; }
+    .supplier-table { width: 100%; border-collapse: collapse; }
+    .supplier-table th, .supplier-table td { text-align: left; padding: 10px; border-bottom: 1px solid #e9ecef; }
+    .supplier-table th { color: #495057; }
+    @media (max-width: 600px) {
+        .suppliers-header { align-items: stretch; flex-direction: column; }
+        .supplier-form { grid-template-columns: 1fr; }
+        .supplier-form button { grid-column: auto; }
+        .supplier-table { font-size: .875rem; }
+        .supplier-table th, .supplier-table td { padding: 8px 4px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="suppliers-container">
+    <header class="suppliers-header">
+        <h1><i class="fas fa-truck"></i> Suppliers</h1>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Admin dashboard
+        </a>
+    </header>
+
+    <section class="suppliers-panel">
+        <h2>Add supplier</h2>
+        {% if form.errors %}
+        <div class="supplier-errors" role="alert">{{ form.errors }}</div>
+        {% endif %}
+        <form method="post" class="supplier-form">
+            {% csrf_token %}
+            <div><label for="{{ form.name.id_for_label }}">Supplier name</label>{{ form.name }}</div>
+            <div><label for="{{ form.contact_person.id_for_label }}">Contact person</label>{{ form.contact_person }}</div>
+            <div><label for="{{ form.phone.id_for_label }}">Phone</label>{{ form.phone }}</div>
+            <div><label for="{{ form.email.id_for_label }}">Email</label>{{ form.email }}</div>
+            <div><label for="{{ form.address.id_for_label }}">Address</label>{{ form.address }}</div>
+            <button type="submit"><i class="fas fa-plus"></i> Add supplier</button>
+        </form>
+    </section>
+
+    <section class="supplier-list">
+        <h2>Supplier list</h2>
+        <div style="overflow-x:auto">
+            <table class="supplier-table">
+                <thead>
+                    <tr><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Address</th></tr>
+                </thead>
+                <tbody>
+                    {% for supplier in suppliers %}
+                    <tr>
+                        <td>{{ supplier.name }}</td>
+                        <td>{{ supplier.contact_person|default:"—" }}</td>
+                        <td>{{ supplier.phone|default:"—" }}</td>
+                        <td>{{ supplier.email|default:"—" }}</td>
+                        <td>{{ supplier.address|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">No suppliers have been added.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

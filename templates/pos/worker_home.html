@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+
+{% block title %}عملي{% endblock %}
+
+{% block extra_css %}
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap');
+
+    .work { max-width: 1000px; margin: 0 auto; padding: 16px 12px 32px; direction: rtl; font-family: 'Noto Kufi Arabic', Tahoma, Arial, sans-serif; }
+    .work > h1 { font-size: 1.65rem; margin: 4px 4px 20px; }
+    .panel { background: #fff; border: 1px solid #e9ecef; border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(33, 37, 41, .04); }
+    .worker-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .worker-tab { min-height: 52px; border: 1px solid #dfe7e2; border-radius: 12px; background: #f8faf9; color: #495057; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; padding: 8px 4px; }
+    .worker-tab i { display: block; color: #2d6a4f; font-size: 1rem; margin-bottom: 2px; }
+    .worker-tab.active { background: #2d6a4f; border-color: #2d6a4f; color: #fff; box-shadow: 0 4px 10px rgba(45, 106, 79, .2); }
+    .worker-tab.active i { color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .panel h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    .alert-low { background: #fff8e1; border: 1px solid #ffe69c; color: #664d03; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #f1f3f5; flex-wrap: wrap; }
+    .row:last-of-type { border-bottom: 0; }
+    .row input[type=number], .row select { min-height: 48px; width: 100%; border: 1px solid #ced4da; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 1rem; }
+    .row select { width: 100%; }
+    .btn-save { border: 0; border-radius: 10px; min-height: 48px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; margin-top: 12px; width: 100%; box-shadow: 0 4px 10px rgba(45, 106, 79, .2); }
+    .low { color: #b02a37; font-weight: 600; }
+    .muted { color: #6c757d; font-size: .875rem; }
+    .inputs { display: flex; gap: 8px; width: 100%; }
+    .production-list { display: grid; gap: 10px; margin-top: 16px; }
+    .production-row { align-items: stretch; background: #f8faf9; border: 1px solid #e2eee7; border-radius: 14px; padding: 14px; }
+    .production-product { flex: 1 1 100%; }
+    .production-product strong { display: block; margin-bottom: 4px; }
+    .production-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; direction: rtl; }
+    .production-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .production-field label { color: #495057; font-size: .75rem; font-weight: 700; }
+    .production-field input { width: 100%; border-color: #b7d1c0; }
+    .production-total { color: #2d6a4f; font-size: .8rem; font-weight: 600; }
+    .production-save { margin-top: 16px; }
+    .production-add { grid-column: 1 / -1; margin-top: 2px; }
+    .production-add:disabled { opacity: .7; cursor: wait; }
+    .production-message { min-height: 18px; color: #2d6a4f; font-size: .75rem; font-weight: 600; }
+    .production-message.error { color: #b02a37; }
+    @media (min-width: 640px) {
+        .work { padding: 24px 16px 40px; }
+        .panel { padding: 20px; margin-bottom: 24px; }
+        .work > h1 { font-size: 2rem; margin-left: 0; }
+        .row input[type=number] { width: 110px; }
+        .row select { width: 150px; }
+        .btn-save { width: auto; }
+        .inputs { width: auto; }
+        .production-row { align-items: flex-start; }
+        .production-product { flex: 1 1 220px; }
+        .production-inputs { width: auto; min-width: 250px; }
+        .worker-tabs { display: flex; gap: 10px; }
+        .worker-tab { min-width: 150px; padding: 10px 18px; }
+        .worker-tab i { display: inline-block; margin: 0 0 0 6px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="work" lang="ar" dir="rtl">
+    <h1><i class="fas fa-user-check"></i> مرحباً{% if employee %}، {{ employee.name }}{% endif %}</h1>
+
+    {% if low_ingredients %}
+    <div class="alert-low" role="alert">
+        <strong><i class="fas fa-exclamation-triangle"></i> تنبيه: مخزون منخفض</strong>
+        {% for i in low_ingredients %}{{ i.name }} ({{ i.quantity|floatformat:"-2" }} {{ i.unit }}){% if not forloop.last %}، {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+
+    <nav class="worker-tabs" role="tablist" aria-label="أقسام صفحة العامل">
+        <button type="button" class="worker-tab active" role="tab" aria-selected="true" aria-controls="tasks-panel" data-tab="tasks-panel">
+            <i class="fas fa-tasks"></i> المهام
+        </button>
+        <button type="button" class="worker-tab" role="tab" aria-selected="false" aria-controls="production-panel" data-tab="production-panel">
+            <i class="fas fa-chart-line"></i> الإنتاج
+        </button>
+        <button type="button" class="worker-tab" role="tab" aria-selected="false" aria-controls="inventory-panel" data-tab="inventory-panel">
+            <i class="fas fa-boxes"></i> المخزون
+        </button>
+    </nav>
+
+    <section id="tasks-panel" class="panel tab-panel active" role="tabpanel">
+        <h2>مهامي</h2>
+        {% for todo in todos %}
+        <div class="row">
+            <div>
+                <strong>{{ todo.title }}</strong>
+                {% if todo.description %}<div class="muted">{{ todo.description|linebreaksbr }}</div>{% endif %}
+                {% if todo.due_date %}<div class="muted">موعد التسليم: {{ todo.due_date|date:"j M Y" }}</div>{% endif %}
+            </div>
+            <form method="post" action="{% url 'update_todo_status' todo.id %}" class="inputs">
+                {% csrf_token %}
+                <select name="status">
+                    {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if todo.status == value %}selected{% endif %}>
+                            {% if value == 'pending' %}قيد الانتظار{% elif value == 'in_progress' %}قيد التنفيذ{% elif value == 'completed' %}مكتملة{% else %}{{ label }}{% endif %}
+                        </option>
+                    {% endfor %}
+                    </select>
+                <button type="submit" class="btn-save" style="margin:0">تحديث</button>
+            </form>
+        </div>
+        {% empty %}
+        <p class="muted">لا توجد مهام مفتوحة مخصصة لك حالياً.</p>
+        {% endfor %}
+    </section>
+
+    <section id="production-panel" class="panel tab-panel" role="tabpanel">
+        <h2>إنتاج اليوم</h2>
+        <p class="muted">أدخل الكميات التي أنتجتها خلال هذه الوردية، وستُضاف إلى إجمالي إنتاج اليوم.</p>
+        <form method="post" action="{% url 'record_production' %}">
+            {% csrf_token %}
+            <div class="production-list">
+            {% for p in products %}
+            <div class="row production-row">
+                <div class="production-product">
+                    <strong>{{ p.name }}</strong>
+                    <span class="production-total">إنتاج اليوم: {{ p.produced_today|floatformat:"-2" }}</span>
+                </div>
+                <div class="production-inputs">
+                    {% if p.tray_size %}
+                    <div class="production-field">
+                        <label for="trays-{{ p.id }}">الصواني الكاملة</label>
+                        <input id="trays-{{ p.id }}" type="number" name="trays_{{ p.id }}" min="0" step="1" placeholder="0" inputmode="numeric">
+                        <span class="muted">{{ p.tray_size }} قطعة في الصينية</span>
+                    </div>
+                    {% endif %}
+                    <div class="production-field">
+                        <label for="pieces-{{ p.id }}">{% if p.tray_size %}قطع إضافية{% else %}الكمية{% endif %}</label>
+                        <input id="pieces-{{ p.id }}" type="number" name="product_{{ p.id }}" min="0" step="any" placeholder="0" inputmode="decimal">
+                    </div>
+                    <button type="button" class="btn-save production-add" data-product-id="{{ p.id }}">
+                        <i class="fas fa-plus"></i> إضافة الإنتاج
+                    </button>
+                    <span class="production-message" aria-live="polite"></span>
+                </div>
+            </div>
+            {% empty %}
+            <p class="muted">لا توجد منتجات مخصصة لك حتى الآن.</p>
+            {% endfor %}
+            </div>
+        </form>
+    </section>
+
+    <section id="inventory-panel" class="panel tab-panel" role="tabpanel">
+        <h2>المكونات والمخزون</h2>
+        <form method="post" action="{% url 'record_ingredients' %}">
+            {% csrf_token %}
+            {% for i in ingredients %}
+            <div class="row">
+                <span>{{ i.name }}
+                    <span class="muted {% if i.is_low %}low{% endif %}">
+                        — {{ i.quantity|floatformat:"-2" }} {{ i.unit }} في المخزون{% if i.is_low %} (منخفض){% endif %}
+                    </span>
+                </span>
+                <div class="inputs">
+                    <input type="number" name="used_{{ i.id }}" min="0" step="any" placeholder="المستخدم">
+                    <input type="number" name="added_{{ i.id }}" min="0" step="any" placeholder="المضاف">
+                </div>
+            </div>
+            {% empty %}
+            <p class="muted">لا توجد مكونات مخصصة لك حتى الآن.</p>
+            {% endfor %}
+            <button type="submit" class="btn-save">حفظ المخزون</button>
+        </form>
+    </section>
+</div>
+<script>
+    document.querySelectorAll('.worker-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+            const targetId = tab.dataset.tab;
+
+            document.querySelectorAll('.worker-tab').forEach(function (item) {
+                const isActive = item === tab;
+                item.classList.toggle('active', isActive);
+                item.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+
+            document.querySelectorAll('.tab-panel').forEach(function (panel) {
+                panel.classList.toggle('active', panel.id === targetId);
+            });
+        });
+    });
+
+    document.querySelectorAll('.production-add').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const card = button.closest('.production-row');
+            const productId = button.dataset.productId;
+            const trays = card.querySelector('[name^="trays_"]');
+            const pieces = card.querySelector('[name^="product_"]');
+            const message = card.querySelector('.production-message');
+            const formData = new FormData();
+
+            formData.append('product_id', productId);
+            formData.append('trays', trays ? trays.value : '0');
+            formData.append('quantity', pieces ? pieces.value : '0');
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+            button.disabled = true;
+            message.classList.remove('error');
+            message.textContent = 'جارٍ الحفظ...';
+
+            fetch("{% url 'record_production' %}", {
+                method: 'POST',
+                headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+                body: formData
+            })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) throw new Error(data.error || 'تعذر حفظ الإنتاج');
+                    return data;
+                });
+            })
+            .then(function (data) {
+                card.querySelector('.production-total').textContent = 'إنتاج اليوم: ' + data.produced_today;
+                if (trays) trays.value = '';
+                if (pieces) pieces.value = '';
+                message.textContent = 'تمت إضافة الإنتاج بنجاح';
+            })
+            .catch(function (error) {
+                message.classList.add('error');
+                message.textContent = error.message;
+            })
+            .finally(function () {
+                button.disabled = false;
+            });
+        });
+    });
+</script>
+{% endblock %}

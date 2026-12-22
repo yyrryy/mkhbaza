@@ -1,0 +1,270 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Order Success - #{{ order.order_number }}{% endblock %}
+
+{% block content %}
+<div class="success-container">
+    <div class="success-card">
+        <div class="success-icon">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <h1>Order Complete!</h1>
+        <p class="order-number">Order #{{ order.order_number }}</p>
+        
+        <div class="receipt">
+            <div class="receipt-header">
+                <h3>Bakery POS</h3>
+                <p>{{ order.created_at|date:"Y-m-d H:i" }}</p>
+            </div>
+            
+            <div class="receipt-divider"></div>
+            
+            <div class="receipt-items">
+                {% for item in order.items.all %}
+                <div class="receipt-item">
+                    <span class="item-name">{{ item.quantity }}x {{ item.product.name }}</span>
+                    <span class="item-price">${{ item.total_price|floatformat:2 }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <div class="receipt-divider"></div>
+            
+            <div class="receipt-totals">
+                <div class="total-row">
+                    <span>Subtotal</span>
+                    <span>${{ order.subtotal|floatformat:2 }}</span>
+                </div>
+                <div class="total-row">
+                    <span>Tax</span>
+                    <span>${{ order.tax|floatformat:2 }}</span>
+                </div>
+                <div class="total-row">
+                    <span>Discount</span>
+                    <span>-${{ order.discount|floatformat:2 }}</span>
+                </div>
+                <div class="total-row grand-total">
+                    <span>Total</span>
+                    <span>${{ order.total|floatformat:2 }}</span>
+                </div>
+                <div class="total-row">
+                    <span>Paid</span>
+                    <span>${{ order.paid_amount|floatformat:2 }}</span>
+                </div>
+                <div class="total-row change-row">
+                    <span>Change</span>
+                    <span>${{ order.change_amount|floatformat:2 }}</span>
+                </div>
+            </div>
+            
+            <div class="receipt-divider"></div>
+            
+            <div class="receipt-footer">
+                <p>Payment: {{ order.get_payment_method_display }}</p>
+                <p>Status: {{ order.get_status_display }}</p>
+                {% if order.customer_name %}
+                <p>Customer: {{ order.customer_name }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="action-buttons">
+            <button onclick="window.print()" class="btn btn-secondary">
+                <i class="fas fa-print"></i> Print Receipt
+            </button>
+            <a href="{% url 'pos_dashboard' %}" class="btn btn-primary">
+                <i class="fas fa-shopping-cart"></i> New Order
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    .success-container {
+        max-width: 500px;
+        margin: 20px auto;
+        padding: 0 16px;
+    }
+
+    .success-card {
+        background: white;
+        border-radius: 20px;
+        padding: 32px 24px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        text-align: center;
+    }
+
+    .success-icon {
+        font-size: 4rem;
+        color: #2d6a4f;
+        margin-bottom: 16px;
+    }
+
+    .success-card h1 {
+        font-size: 1.5rem;
+        margin-bottom: 4px;
+        color: #2d2d2d;
+    }
+
+    .order-number {
+        font-size: 1.125rem;
+        color: #6c757d;
+        margin-bottom: 24px;
+        font-weight: 600;
+    }
+
+    .receipt {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: left;
+        margin: 20px 0;
+    }
+
+    .receipt-header {
+        text-align: center;
+        margin-bottom: 12px;
+    }
+
+    .receipt-header h3 {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: #2d2d2d;
+    }
+
+    .receipt-header p {
+        color: #6c757d;
+        font-size: 0.875rem;
+    }
+
+    .receipt-divider {
+        border-top: 1px dashed #dee2e6;
+        margin: 12px 0;
+    }
+
+    .receipt-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+        font-size: 0.9rem;
+    }
+
+    .item-name {
+        color: #495057;
+    }
+
+    .item-price {
+        font-weight: 500;
+        color: #2d2d2d;
+    }
+
+    .receipt-totals {
+        font-size: 0.9rem;
+    }
+
+    .receipt-totals .total-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+    }
+
+    .grand-total {
+        font-weight: 700;
+        font-size: 1.125rem;
+        color: #2d2d2d;
+        border-top: 2px solid #dee2e6;
+        padding-top: 8px !important;
+        margin-top: 4px;
+    }
+
+    .change-row {
+        color: #2d6a4f;
+        font-weight: 600;
+    }
+
+    .receipt-footer {
+        font-size: 0.875rem;
+        color: #6c757d;
+        text-align: center;
+    }
+
+    .receipt-footer p {
+        margin: 2px 0;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 12px;
+        margin-top: 20px;
+    }
+
+    .action-buttons .btn {
+        flex: 1;
+        padding: 12px;
+        border-radius: 12px;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: all 0.2s;
+    }
+
+    .btn-primary {
+        background: #d4a373;
+        color: white;
+        border: none;
+    }
+
+    .btn-primary:hover {
+        background: #b8834c;
+        transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+        background: #e9ecef;
+        color: #495057;
+        border: none;
+    }
+
+    .btn-secondary:hover {
+        background: #dee2e6;
+        transform: translateY(-2px);
+    }
+
+    @media print {
+        .action-buttons, .btn, .success-card {
+            box-shadow: none !important;
+        }
+        
+        .success-container {
+            margin: 0 auto;
+        }
+        
+        .success-card {
+            padding: 16px;
+        }
+        
+        .action-buttons {
+            display: none !important;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .success-card {
+            padding: 24px 16px;
+        }
+        
+        .receipt {
+            padding: 16px;
+        }
+        
+        .action-buttons {
+            flex-direction: column;
+        }
+    }
+</style>
+{% endblock %}

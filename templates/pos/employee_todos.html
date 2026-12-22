@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}Employee Todos{% endblock %}
+
+{% block extra_css %}
+<style>
+    .todos-container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    .todos-container h1 { margin: 0 0 20px; }
+    .todo-panel { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .todo-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .todo-form .full-width { grid-column: 1 / -1; }
+    .todo-form label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .todo-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
+    .todo-form button, .todo-status-form button { border: 0; border-radius: 6px; padding: 9px 14px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .todo-errors { color: #b02a37; margin: 0 0 12px; }
+    .todo-list { display: grid; gap: 12px; }
+    .todo-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: #fff; border: 1px solid #e9ecef; border-radius: 10px; padding: 16px; }
+    .todo-item h2 { font-size: 1.05rem; margin: 0 0 6px; }
+    .todo-item p { margin: 4px 0; color: #495057; }
+    .todo-meta { font-size: .875rem; color: #6c757d; }
+    .todo-status-form { display: flex; align-items: center; gap: 8px; }
+    .todo-status-form select { max-width: 150px; }
+    .todo-empty { background: #fff; border: 1px dashed #ced4da; border-radius: 10px; padding: 24px; text-align: center; color: #6c757d; }
+    @media (max-width: 600px) {
+        .todo-form { grid-template-columns: 1fr; }
+        .todo-form .full-width { grid-column: auto; }
+        .todo-item { align-items: stretch; flex-direction: column; }
+        .todo-status-form { flex-wrap: wrap; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="todos-container">
+    <h1><i class="fas fa-tasks"></i> Employee Todos</h1>
+
+    {% if can_create_todos %}
+    <section class="todo-panel">
+        <h2>Create and assign a todo</h2>
+        {% if form.errors %}
+        <div class="todo-errors" role="alert">{{ form.errors }}</div>
+        {% endif %}
+        {% if not has_employees %}
+        <p>Add employee profiles before assigning todos.</p>
+        {% else %}
+        <form method="post" class="todo-form">
+            {% csrf_token %}
+            <div>
+                <label for="{{ form.title.id_for_label }}">Task</label>
+                {{ form.title }}
+            </div>
+            <div>
+                <label for="{{ form.assigned_to.id_for_label }}">Assign to</label>
+                {{ form.assigned_to }}
+            </div>
+            <div class="full-width">
+                <label for="{{ form.description.id_for_label }}">Details</label>
+                {{ form.description }}
+            </div>
+            <div>
+                <label for="{{ form.due_date.id_for_label }}">Due date</label>
+                {{ form.due_date }}
+            </div>
+            <div class="full-width">
+                <button type="submit"><i class="fas fa-plus"></i> Create todo</button>
+            </div>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="todo-list" aria-label="Todos">
+        {% for todo in todos %}
+        <article class="todo-item">
+            <div>
+                <h2>{{ todo.title }}</h2>
+                {% if todo.description %}<p>{{ todo.description|linebreaksbr }}</p>{% endif %}
+                <p class="todo-meta">
+                    {% if can_create_todos %}{{ todo.assigned_to.name }} · {% endif %}
+                    {% if todo.due_date %}Due {{ todo.due_date|date:"M j, Y" }} · {% endif %}
+                    Created {{ todo.created_at|date:"M j, Y" }}
+                </p>
+            </div>
+            <form method="post" action="{% url 'update_todo_status' todo.id %}" class="todo-status-form">
+                {% csrf_token %}
+                <label class="sr-only" for="todo-status-{{ todo.id }}">Status for {{ todo.title }}</label>
+                <select id="todo-status-{{ todo.id }}" class="todo-input" name="status">
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if todo.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Update</button>
+            </form>
+        </article>
+        {% empty %}
+        <div class="todo-empty">
+            {% if can_create_todos %}No todos yet. Create one above.{% else %}You have no todos assigned.{% endif %}
+        </div>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

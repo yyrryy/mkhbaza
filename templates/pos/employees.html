@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block title %}Employees{% endblock %}
+
+{% block extra_css %}
+<style>
+    .employees-container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    .employees-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .employees-panel, .employee-list { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .employee-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .employee-form label { display: block; font-weight: 600; margin-bottom: 6px; }
+    .employee-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
+    .employee-form button { grid-column: 1 / -1; justify-self: start; border: 0; border-radius: 6px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .employee-errors { color: #b02a37; margin: 0 0 12px; }
+    .employee-table { width: 100%; border-collapse: collapse; }
+    .employee-table th, .employee-table td { text-align: left; padding: 10px; border-bottom: 1px solid #e9ecef; }
+    .employee-table th { color: #495057; }
+    .employee-table form { display: flex; align-items: center; gap: 6px; }
+    .position-save { border: 0; border-radius: 6px; padding: 8px 10px; background: #2d6a4f; color: #fff; font: inherit; cursor: pointer; }
+    @media (max-width: 600px) {
+        .employees-header { align-items: stretch; flex-direction: column; }
+        .employee-form { grid-template-columns: 1fr; }
+        .employee-form button { grid-column: auto; }
+        .employee-table { font-size: .875rem; }
+        .employee-table th, .employee-table td { padding: 8px 4px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="employees-container">
+    <header class="employees-header">
+        <h1><i class="fas fa-users"></i> Employees</h1>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Admin dashboard
+        </a>
+    </header>
+
+    <section class="employees-panel">
+        <h2>Create employee account</h2>
+        {% if form.errors %}
+        <div class="employee-errors" role="alert">{{ form.errors }}</div>
+        {% endif %}
+        <form method="post" class="employee-form">
+            {% csrf_token %}
+            <div>
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+            </div>
+            <div>
+                <label for="{{ form.name.id_for_label }}">Employee name</label>
+                {{ form.name }}
+            </div>
+            <div>
+                <label for="{{ form.position.id_for_label }}">Role</label>
+                {{ form.position }}
+            </div>
+            <div>
+                <label for="{{ form.salary.id_for_label }}">Salary</label>
+                {{ form.salary }}
+            </div>
+            <div>
+                <label for="{{ form.password1.id_for_label }}">Password</label>
+                {{ form.password1 }}
+            </div>
+            <div>
+                <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+                {{ form.password2 }}
+            </div>
+            <div>
+                <label>{{ form.is_weekly_paiment }} Paid weekly</label>
+            </div>
+            <button type="submit"><i class="fas fa-user-plus"></i> Create employee</button>
+        </form>
+    </section>
+
+    <section class="employee-list">
+        <h2>Employee list</h2>
+        <div style="overflow-x:auto">
+            <table class="employee-table">
+                <thead>
+                    <tr><th>Name</th><th>Username</th><th>Position</th><th>Salary</th><th>Pay schedule</th></tr>
+                </thead>
+                <tbody>
+                    {% for employee in employees %}
+                    <tr>
+                        <td>{{ employee.name }}</td>
+                        <td>{{ employee.user.username }}</td>
+                        <td>
+                            <form method="post" action="{% url 'update_employee_position' employee.pk %}">
+                                {% csrf_token %}
+                                {{ employee.position_form.position }}
+                                <button type="submit" class="position-save">Save position</button>
+                            </form>
+                        </td>
+                        <td>{{ employee.salary }}</td>
+                        <td>{% if employee.is_weekly_paiment %}Weekly{% else %}Not weekly{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">No employees have been added.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

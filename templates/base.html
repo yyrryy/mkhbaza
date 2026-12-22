@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="{% block html_lang %}ar{% endblock %}" dir="{% block html_dir %}rtl{% endblock %}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{% block title %}Bakery POS{% endblock %}</title>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- CSRF Token for AJAX requests -->
+    {% csrf_token %}
+    
+    {% if user.is_authenticated %}
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{% url 'home' %}" class="nav-brand">
+                <i class="fas fa-bread-slice"></i>
+                نظام المخبز
+            </a>
+            <div class="nav-menu">
+                <!-- <a href="{% url 'order_history' %}" class="nav-link">
+                    <i class="fas fa-history"></i>
+                    <span class="nav-label">Orders</span>
+                </a>
+                <a href="{% url 'employee_todos' %}" class="nav-link">
+                    <i class="fas fa-tasks"></i>
+                    <span class="nav-label">Todos</span>
+                </a>
+                <a href="{% url 'admin_dashboard' %}" class="nav-link">
+                    <i class="fas fa-cogs"></i>
+                    <span class="nav-label">Admin</span>
+                </a> -->
+                <span class="nav-user">
+                    <i class="fas fa-user"></i>
+                    {{ user.username }}
+                </span>
+                <a href="{% url 'logout' %}" class="nav-link">
+                    <i class="fas fa-sign-out-alt"></i>
+                </a>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+    
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Toast notifications -->
+    <div id="toast-container"></div>
+
+    <script src="{% static 'js/main.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,272 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Order History{% endblock %}
+
+{% block content %}
+<div class="history-container">
+    <div class="history-header">
+        <h1><i class="fas fa-history"></i> Order History</h1>
+        <a href="{% url 'pos_dashboard' %}" class="btn btn-primary">
+            <i class="fas fa-arrow-left"></i> Back to POS
+        </a>
+    </div>
+
+    <div class="orders-list">
+        {% if orders %}
+            {% for order in orders %}
+            <div class="order-card">
+                <div class="order-header">
+                    <div class="order-info">
+                        <span class="order-number">#{{ order.order_number }}</span>
+                        <span class="order-date">{{ order.created_at|date:"Y-m-d H:i" }}</span>
+                    </div>
+                    <span class="order-status status-{{ order.status }}">
+                        {{ order.get_status_display }}
+                    </span>
+                </div>
+                
+                <div class="order-items">
+                    {% for item in order.items.all %}
+                    <div class="order-item">
+                        <span>{{ item.quantity }}x {{ item.product.name }}</span>
+                        <span>${{ item.total_price|floatformat:2 }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="order-footer">
+                    <div class="order-total">
+                        <strong>Total: ${{ order.total|floatformat:2 }}</strong>
+                    </div>
+                    <div class="order-actions">
+                        <button onclick="viewOrder({{ order.id }})" class="btn btn-sm btn-secondary">
+                            <i class="fas fa-eye"></i> View
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <i class="fas fa-shopping-bag"></i>
+                <h3>No orders yet</h3>
+                <p>Start selling to see orders here</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .history-container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 16px;
+    }
+
+    .history-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .history-header h1 {
+        font-size: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.875rem;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+
+    .btn-primary {
+        background: #d4a373;
+        color: white;
+    }
+
+    .btn-primary:hover {
+        background: #b8834c;
+        transform: translateY(-2px);
+    }
+
+    .btn-sm {
+        padding: 6px 12px;
+        font-size: 0.8rem;
+    }
+
+    .btn-secondary {
+        background: #e9ecef;
+        color: #495057;
+    }
+
+    .btn-secondary:hover {
+        background: #dee2e6;
+    }
+
+    .orders-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .order-card {
+        background: white;
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e9ecef;
+    }
+
+    .order-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+
+    .order-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .order-number {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: #2d2d2d;
+    }
+
+    .order-date {
+        color: #6c757d;
+        font-size: 0.8rem;
+    }
+
+    .order-status {
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .status-pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-paid {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-cancelled {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .status-refunded {
+        background: #e2e3e5;
+        color: #383d41;
+    }
+
+    .order-items {
+        border-top: 1px solid #e9ecef;
+        border-bottom: 1px solid #e9ecef;
+        padding: 8px 0;
+        margin: 8px 0;
+    }
+
+    .order-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+        font-size: 0.875rem;
+        color: #495057;
+    }
+
+    .order-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 8px;
+    }
+
+    .order-total {
+        font-size: 1.1rem;
+    }
+
+    .order-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: #6c757d;
+    }
+
+    .empty-state i {
+        font-size: 3rem;
+        color: #dee2e6;
+        margin-bottom: 16px;
+    }
+
+    .empty-state h3 {
+        color: #2d2d2d;
+        margin-bottom: 4px;
+    }
+
+    @media (max-width: 480px) {
+        .history-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .history-header .btn {
+            text-align: center;
+            justify-content: center;
+        }
+
+        .order-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+
+        .order-info {
+            flex-wrap: wrap;
+        }
+    }
+</style>
+
+<script>
+    function viewOrder(orderId) {
+        fetch(`/api/order/${orderId}/`)
+            .then(response => response.json())
+            .then(data => {
+                // Show order details in a modal or redirect
+                alert(`Order #${data.order_number}\nTotal: $${data.total}\nStatus: ${data.status}`);
+                // You can implement a more detailed modal here
+            })
+            .catch(error => {
+                console.error('Error fetching order:', error);
+            });
+    }
+</script>
+{% endblock %}

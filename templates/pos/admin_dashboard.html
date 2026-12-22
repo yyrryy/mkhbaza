@@ -1,0 +1,418 @@
+{% extends 'base.html' %}
+
+{% block html_lang %}ar{% endblock %}
+{% block html_dir %}rtl{% endblock %}
+{% block title %}التقارير | نظام المخبز{% endblock %}
+
+{% block extra_css %}
+<style>
+    .reports-page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 20px 48px;
+        font-family: Tahoma, Arial, sans-serif;
+    }
+
+    .reports-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 26px;
+    }
+
+    .reports-header h1 {
+        margin: 0 0 6px;
+        color: #25324b;
+        font-size: clamp(1.8rem, 4vw, 2.5rem);
+    }
+
+    .reports-header p {
+        margin: 0;
+        color: #687386;
+    }
+
+    .report-date-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        color: #25324b;
+        font-size: .9rem;
+        font-weight: 600;
+    }
+
+    .report-date-picker input {
+        border: 1px solid #ced6e0;
+        border-radius: 7px;
+        padding: 8px 10px;
+        color: #25324b;
+        font: inherit;
+    }
+
+    .reports-header .btn,
+    .feature-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        text-decoration: none;
+    }
+
+    .report-cards {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+
+    .report-card,
+    .report-section,
+    .feature-link {
+        border: 1px solid #e6eaf0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 5px 18px rgba(37, 50, 75, 0.06);
+    }
+
+    .report-card {
+        position: relative;
+        padding: 20px;
+    }
+
+    .report-card i {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        color: #b6c0cf;
+        font-size: 1.15rem;
+    }
+
+    .report-card .label {
+        color: #687386;
+        font-size: .88rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+    }
+
+    .report-card .amount {
+        display: block;
+        margin-top: 8px;
+        color: #25324b;
+        font-size: 1.8rem;
+        font-weight: 700;
+        direction: ltr;
+        text-align: right;
+        unicode-bidi: isolate;
+    }
+
+    .report-card .hint {
+        display: block;
+        margin-top: 5px;
+        color: #7b8493;
+        font-size: .8rem;
+    }
+
+    .report-card.in .amount { color: #16835d; }
+    .report-card.out .amount { color: #c04a4a; }
+    .report-card.balance .amount { color: #2867a7; }
+    .report-card.revenue .amount { color: #8957a8; }
+
+    .report-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr);
+        gap: 20px;
+        margin-bottom: 24px;
+    }
+
+    .report-section {
+        padding: 20px;
+    }
+
+    .report-section h2 {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 0 16px;
+        color: #25324b;
+        font-size: 1.15rem;
+    }
+
+    .alert-count {
+        margin-left: auto;
+        border-radius: 999px;
+        padding: 3px 9px;
+        background: #fff0d6;
+        color: #9a5c00;
+        font-size: .78rem;
+    }
+
+    .stock-list,
+    .transaction-list {
+        display: grid;
+        gap: 10px;
+    }
+
+    .stock-item,
+    .transaction-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 11px 0;
+        border-bottom: 1px solid #edf0f4;
+    }
+
+    .stock-item:last-child,
+    .transaction-item:last-child { border-bottom: 0; }
+
+    .item-name { color: #25324b; font-weight: 600; }
+    .item-meta { color: #7b8493; font-size: .86rem; }
+    .stock-value,
+    .transaction-amount {
+        direction: ltr;
+        unicode-bidi: isolate;
+        white-space: nowrap;
+    }
+    .stock-value { color: #c04a4a; font-weight: 700; }
+    .transaction-amount { font-weight: 700; }
+    .transaction-amount.in { color: #16835d; }
+    .transaction-amount.out { color: #c04a4a; }
+    .difference-up { color: #c04a4a; font-weight: 700; }
+    .difference-down { color: #16835d; font-weight: 700; }
+    .difference-same { color: #687386; font-weight: 700; }
+    .comparison-result {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+    }
+
+    .empty-state {
+        margin: 0;
+        color: #7b8493;
+        font-size: .92rem;
+    }
+
+    .feature-nav {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .feature-link {
+        min-height: 76px;
+        justify-content: center;
+        padding: 14px;
+        color: #25324b;
+        font-weight: 600;
+        transition: transform .15s ease, border-color .15s ease;
+    }
+
+    .feature-link:hover {
+        border-color: #2867a7;
+        transform: translateY(-2px);
+    }
+
+    .feature-link i { color: #2867a7; font-size: 1.15rem; }
+
+    @media (max-width: 800px) {
+        .report-cards,
+        .feature-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .report-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 520px) {
+        .reports-page { padding: 20px 14px 36px; }
+        .reports-header { flex-direction: column; }
+        .reports-header .btn { width: 100%; justify-content: center; }
+        .report-cards,
+        .feature-nav { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="reports-page">
+    <header class="reports-header">
+        <div>
+            <h1><i class="fas fa-chart-pie"></i> التقارير</h1>
+            <p>اطّلع سريعًا على النقد والإنتاج والمخزون.</p>
+            <form method="get" class="report-date-picker">
+                <label for="report-date">عرض البيانات بتاريخ</label>
+                <input id="report-date" type="date" name="date" value="{{ report_date|date:'Y-m-d' }}" onchange="this.form.submit()">
+            </form>
+        </div>
+        <a href="{% url 'pos_dashboard' %}" class="btn btn-secondary">
+            <i class="fas fa-cash-register"></i> فتح نقطة البيع
+        </a>
+    </header>
+
+    <section class="report-cards" aria-label="ملخص حركة النقد">
+        <article class="report-card in">
+            <i class="fas fa-arrow-trend-up"></i>
+            <span class="label">النقد المستلم</span>
+            <strong class="amount">${{ money_in|floatformat:2 }}</strong>
+            <span class="hint">المبيعات والإيرادات المسجلة</span>
+        </article>
+        <article class="report-card out">
+            <i class="fas fa-arrow-trend-down"></i>
+            <span class="label">المصروفات المدفوعة</span>
+            <strong class="amount">${{ money_out|floatformat:2 }}</strong>
+            <span class="hint">المشتريات والمصروفات المسجلة</span>
+        </article>
+        <article class="report-card balance">
+            <i class="fas fa-wallet"></i>
+            <span class="label">صافي النقد</span>
+            <strong class="amount">${{ balance|floatformat:2 }}</strong>
+            <span class="hint">النقد المستلم بعد خصم المصروفات</span>
+        </article>
+        <article class="report-card revenue">
+            <i class="fas fa-bread-slice"></i>
+            <span class="label">المبيعات المتوقعة</span>
+            <strong class="amount">${{ estimated_revenue|floatformat:2 }}</strong>
+            <span class="hint">بناءً على إنتاج اليوم</span>
+        </article>
+    </section>
+
+    <div class="report-grid">
+        <section class="report-section">
+            <h2>
+                <i class="fas fa-triangle-exclamation"></i> تنبيهات المخزون
+                <span class="alert-count">{{ low_stock_count }}</span>
+            </h2>
+            <p class="item-meta" style="margin-top:-8px;margin-bottom:12px;">أصناف تحتاج إلى إعادة التزويد قريبًا.</p>
+            <div class="stock-list">
+                {% for product in low_stock_products %}
+                <div class="stock-item">
+                    <div>
+                        <div class="item-name">{{ product.name }}</div>
+                        <div class="item-meta">منتج · {{ product.category.name }}</div>
+                    </div>
+                    <span class="stock-value">{{ product.stock_quantity }} {{ product.get_unit_display }}</span>
+                </div>
+                {% endfor %}
+                {% for ingredient in low_stock_ingredients %}
+                <div class="stock-item">
+                    <div>
+                        <div class="item-name">{{ ingredient.name }}</div>
+                        <div class="item-meta">مكوّن</div>
+                    </div>
+                    <span class="stock-value">{{ ingredient.quantity|floatformat:2 }} {{ ingredient.unit }}</span>
+                </div>
+                {% empty %}
+                    {% if not low_stock_products %}
+                    <p class="empty-state">لا توجد تنبيهات بشأن انخفاض المخزون.</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="report-section">
+            <h2><i class="fas fa-money-bill-transfer"></i> حركات النقد اليوم</h2>
+            <div class="transaction-list">
+                {% for entry in recent_transactions %}
+                <div class="transaction-item">
+                    <div>
+                        <div class="item-name">{{ entry.description }}</div>
+                        <div class="item-meta">{{ entry.created_at|date:"d/m/Y H:i" }}</div>
+                    </div>
+                    <span class="transaction-amount {{ entry.transaction_type }}">
+                        {% if entry.transaction_type == 'out' %}-{% else %}+{% endif %}${{ entry.amount|floatformat:2 }}
+                    </span>
+                </div>
+                {% empty %}
+                <p class="empty-state">لا توجد حركات مسجلة حتى الآن.</p>
+                {% endfor %}
+            </div>
+            <a href="{% url 'money_register' %}" class="btn btn-info" style="margin-top:16px;">
+                <i class="fas fa-cash-register"></i> عرض سجل النقد
+            </a>
+        </section>
+    </div>
+
+    <section class="report-section" style="margin-bottom:24px;">
+        <h2><i class="fas fa-bread-slice"></i> المبيعات المتوقعة من الإنتاج</h2>
+        <p class="item-meta" style="margin-top:-8px;margin-bottom:12px;">
+            الإيرادات المتوقعة إذا بِيع كل ما أُنتج بتاريخ {{ report_date|date:"d/m/Y" }} بالسعر الحالي.
+        </p>
+        <div class="transaction-list">
+            {% for entry in production_entries %}
+            <div class="transaction-item">
+                <div>
+                    <div class="item-name">{{ entry.product.name }}</div>
+                    <div class="item-meta">
+                        كمية الإنتاج: {{ entry.produced|floatformat:"-2" }} {{ entry.product.get_unit_display }}
+                        × ${{ entry.product.price|floatformat:2 }}
+                    </div>
+                </div>
+                <span class="transaction-amount in">${{ entry.estimated_revenue|floatformat:2 }}</span>
+            </div>
+            {% empty %}
+            <p class="empty-state">لا توجد سجلات إنتاج لهذا اليوم.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="report-section" style="margin-bottom:24px;">
+        <h2><i class="fas fa-boxes-stacked"></i> مقارنة المخزون غير المباع (المنتجات المتبقية)</h2>
+        <p class="item-meta" style="margin-top:-8px;margin-bottom:12px;">
+            قارن الكميات المتبقية بتاريخ {{ report_date|date:"d/m/Y" }} بالكميات في اليوم نفسه من الأسبوع الماضي.
+        </p>
+        <div class="transaction-list">
+            {% for entry in remaining_entries %}
+            <div class="transaction-item">
+                <div>
+                    <div class="item-name">{{ entry.product.name }}</div>
+                    <div class="item-meta">
+                        <strong>هذا اليوم:</strong> {{ entry.remaining|floatformat:"-2" }} {{ entry.product.get_unit_display }}
+                        · <strong>الأسبوع الماضي:</strong>
+                        {% if entry.remaining_last_week is not None %}
+                            {{ entry.remaining_last_week|floatformat:"-2" }} {{ entry.product.get_unit_display }}
+                        {% else %}
+                            لا يوجد سجل
+                        {% endif %}
+                    </div>
+                </div>
+                {% if entry.remaining_difference is not None %}
+                    <span class="comparison-result {% if entry.remaining_difference > 0 %}difference-up{% elif entry.remaining_difference < 0 %}difference-down{% else %}difference-same{% endif %}">
+                        {% if entry.remaining_difference > 0 %}
+                            <i class="fas fa-arrow-up"></i> {{ entry.remaining_difference_abs|floatformat:"-2" }} أكثر
+                        {% elif entry.remaining_difference < 0 %}
+                            <i class="fas fa-arrow-down"></i> {{ entry.remaining_difference_abs|floatformat:"-2" }} أقل
+                        {% else %}
+                            <i class="fas fa-equals"></i> لا تغيير
+                        {% endif %}
+                    </span>
+                {% else %}
+                    <span class="item-meta">—</span>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="empty-state">لا توجد سجلات للمخزون المتبقي لهذا اليوم.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="report-section">
+        <h2><i class="fas fa-compass"></i> وصول سريع</h2>
+        <nav class="feature-nav" aria-label="روابط الإدارة">
+            <a href="{% url 'stock_tracking' %}" class="feature-link"><i class="fas fa-chart-line"></i> المخزون اليومي</a>
+            {% if can_manage_employees %}
+            <a href="{% url 'employee_management' %}" class="feature-link"><i class="fas fa-users"></i> الموظفون</a>
+            {% endif %}
+            {% if can_manage_suppliers %}
+            <a href="{% url 'supplier_management' %}" class="feature-link"><i class="fas fa-truck"></i> الموردون</a>
+            <a href="{% url 'purchase_invoice_management' %}" class="feature-link"><i class="fas fa-file-invoice-dollar"></i> فواتير الشراء</a>
+            <a href="{% url 'ingredient_management' %}" class="feature-link"><i class="fas fa-carrot"></i> المكونات</a>
+            <a href="{% url 'product_assignments' %}" class="feature-link"><i class="fas fa-user-tag"></i> توزيع المنتجات</a>
+            {% endif %}
+            {% if can_manage_register %}
+            <a href="{% url 'money_register' %}" class="feature-link"><i class="fas fa-cash-register"></i> سجل النقد</a>
+            {% endif %}
+            <a href="{% url 'order_history' %}" class="feature-link"><i class="fas fa-receipt"></i> الطلبات</a>
+            <a href="{% url 'employee_todos' %}" class="feature-link"><i class="fas fa-tasks"></i> المهام</a>
+        </nav>
+    </section>
+</div>
+{% endblock %}
