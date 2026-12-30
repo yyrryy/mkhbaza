@@ -4,10 +4,6 @@ __pycache__/
 *.pyd
 
 migrations/
-!pos/migrations/
-pos/migrations/*
-!pos/migrations/0018_supplierpayment.py
-!pos/migrations/0019_supplierpayment_payment_details.py
 private_media/
 *.sqlite3
 *.log
