@@ -8,7 +8,6 @@ load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = 'django-insecure-your-secret-key-here'
 
-DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
@@ -60,6 +59,7 @@ WSGI_APPLICATION = 'bakery_pos.wsgi.application'
 
 # Database - Use PostgreSQL for production, SQLite for dev
 usesqlite = os.getenv('HOME')=='/home/aaliali' or os.getenv('DEBUG')=='True'
+DEBUG = usesqlite
 if usesqlite:
     DATABASES = {
         'default': {
