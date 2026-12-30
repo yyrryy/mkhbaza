@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}POS - Bakery{% endblock %}
+{% block title %}نظام نقاط البيع - المخبز{% endblock %}
 
 {% block content %}
 <div class="pos-container">
     <!-- Product Categories -->
     <div class="categories-bar">
         <button class="category-btn active" data-category="all">
-            <i class="fas fa-th"></i> All
+            <i class="fas fa-th"></i> الكل
         </button>
         {% for category in categories %}
         <button class="category-btn" data-category="{{ category.id }}">
@@ -19,7 +19,7 @@
 
     <!-- Search Bar -->
     <div class="search-bar">
-        <input type="text" id="product-search" placeholder="Search products..." autofocus>
+        <input type="text" id="product-search" placeholder="ابحث عن المنتجات..." autofocus>
         <i class="fas fa-search"></i>
     </div>
 
@@ -51,7 +51,7 @@
         {% empty %}
         <div class="empty-products">
             <i class="fas fa-bread-slice"></i>
-            <p>No products available</p>
+            <p>لا توجد منتجات متاحة</p>
         </div>
         {% endfor %}
     </div>
@@ -59,21 +59,21 @@
     <!-- Cart Bottom Sheet -->
     <div class="cart-bottom-sheet" id="cart-bottom-sheet">
         <div class="cart-header">
-            <h3><i class="fas fa-shopping-cart"></i> Cart</h3>
-            <span id="cart-item-count">0 items</span>
+            <h3><i class="fas fa-shopping-cart"></i> السلة</h3>
+            <span id="cart-item-count">0 عناصر</span>
         </div>
         <div class="cart-items" id="cart-items">
-            <p class="empty-cart">Your cart is empty</p>
+            <p class="empty-cart">السلة فارغة</p>
         </div>
         <div class="cart-total">
             <div class="total-row">
-                <span>Total:</span>
+                <span>الإجمالي:</span>
                 <span id="cart-total">$0.00</span>
             </div>
         </div>
         <div class="cart-actions">
             <button class="btn btn-secondary" onclick="clearCart()">
-                <i class="fas fa-trash"></i> Clear
+                <i class="fas fa-trash"></i> إفراغ السلة
             </button>
             <button class="btn btn-primary" onclick="checkout()">
                 <i class="fas fa-credit-card"></i> Checkout
@@ -86,13 +86,13 @@
 <div class="modal" id="quantity-modal">
     <div class="modal-content quantity-modal">
         <div class="modal-header">
-            <h2 id="quantity-product-name">Product Name</h2>
+            <h2 id="quantity-product-name">اسم المنتج</h2>
             <button class="close-btn" onclick="closeQuantitySelector()">&times;</button>
         </div>
         <div class="modal-body">
             <div class="quantity-display">
                 <div class="price-display">
-                    <span class="label">Price</span>
+                    <span class="label">السعر</span>
                     <span class="value" id="quantity-price">$0.00</span>
                 </div>
                 <div class="quantity-display-main">
@@ -103,7 +103,7 @@
                     <button class="qty-btn" onclick="adjustQuantity(5)">+5</button>
                 </div>
                 <div class="stock-info">
-                    <span>Stock: <span id="quantity-stock">0</span> available</span>
+                    <span>المخزون: <span id="quantity-stock">0</span> available</span>
                 </div>
             </div>
             
@@ -125,15 +125,15 @@
             
             <div class="quantity-total">
                 <div class="total-row">
-                    <span>Subtotal:</span>
+                    <span>المجموع الفرعي:</span>
                     <span id="quantity-subtotal">$0.00</span>
                 </div>
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="closeQuantitySelector()">Cancel</button>
+            <button class="btn btn-secondary" onclick="closeQuantitySelector()">إلغاء</button>
             <button class="btn btn-success" onclick="addToCartFromModal()">
-                <i class="fas fa-cart-plus"></i> Add to Cart
+                <i class="fas fa-cart-plus"></i> أضف إلى السلة
             </button>
         </div>
     </div>
@@ -143,52 +143,52 @@
 <div class="modal" id="checkout-modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>Checkout</h2>
+            <h2>إتمام البيع</h2>
             <button class="close-btn" onclick="closeCheckout()">&times;</button>
         </div>
         <div class="modal-body">
             <div class="form-group">
-                <label>Customer Name</label>
-                <input type="text" id="customer-name" placeholder="Optional">
+                <label>اسم العميل</label>
+                <input type="text" id="customer-name" placeholder="اختياري">
             </div>
             <div class="form-group">
-                <label>Customer Phone</label>
-                <input type="tel" id="customer-phone" placeholder="Optional">
+                <label>هاتف العميل</label>
+                <input type="tel" id="customer-phone" placeholder="اختياري">
             </div>
             <div class="form-group">
-                <label>Payment Method</label>
+                <label>طريقة الدفع</label>
                 <select id="payment-method">
-                    <option value="cash">Cash</option>
-                    <option value="card">Card</option>
-                    <option value="mobile">Mobile Payment</option>
+                    <option value="cash">نقدًا</option>
+                    <option value="card">بطاقة</option>
+                    <option value="mobile">دفع إلكتروني</option>
                 </select>
             </div>
             <div class="form-group">
-                <label>Amount Paid</label>
+                <label>المبلغ المدفوع</label>
                 <input type="number" id="paid-amount" step="0.01" placeholder="0.00">
             </div>
             <div class="order-summary">
-                <h4>Order Summary</h4>
+                <h4>ملخص الطلب</h4>
                 <div class="summary-row">
-                    <span>Subtotal:</span>
+                    <span>المجموع الفرعي:</span>
                     <span id="summary-subtotal">$0.00</span>
                 </div>
                 <div class="summary-row">
-                    <span>Tax:</span>
+                    <span>الضريبة:</span>
                     <span>$0.00</span>
                 </div>
                 <div class="summary-row total-row">
-                    <span>Total:</span>
+                    <span>الإجمالي:</span>
                     <span id="summary-total">$0.00</span>
                 </div>
                 <div class="summary-row change-row">
-                    <span>Change:</span>
+                    <span>الباقي:</span>
                     <span id="summary-change">$0.00</span>
                 </div>
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="closeCheckout()">Cancel</button>
+            <button class="btn btn-secondary" onclick="closeCheckout()">إلغاء</button>
             <button class="btn btn-success" onclick="processPayment()">
                 <i class="fas fa-check"></i> Complete Sale
             </button>
@@ -266,7 +266,7 @@
         const newQuantity = selectedProduct.quantity + delta;
         if (newQuantity < 1) return;
         // if (newQuantity > selectedProduct.stock) {
-        //     showToast('Not enough stock!', 'error');
+        //     showToast('المخزون غير كافٍ!', 'error');
         //     return;
         // }
         selectedProduct.quantity = newQuantity;
@@ -285,11 +285,11 @@
         }
         
         // if (newQty > selectedProduct.stock) {
-        //     showToast('Not enough stock!', 'error');
+        //     showToast('المخزون غير كافٍ!', 'error');
         //     return;
         // }
         if (newQty > 999) {
-            showToast('Maximum quantity is 999', 'error');
+            showToast('الحد الأقصى للكمية هو 999', 'error');
             return;
         }
         selectedProduct.quantity = newQty;
@@ -300,7 +300,7 @@
     // Set exact quantity
     function setQuantity(qty) {
         // if (qty > selectedProduct.stock) {
-        //     showToast('Not enough stock!', 'error');
+        //     showToast('المخزون غير كافٍ!', 'error');
         //     return;
         // }
         selectedProduct.quantity = qty;
@@ -308,7 +308,7 @@
         updateQuantitySubtotal();
     }
 
-    // Clear quantity (backspace)
+    // إفراغ السلة quantity (backspace)
     function clearQuantity() {
         const currentQty = selectedProduct.quantity;
         if (currentQty > 9) {
@@ -334,7 +334,7 @@
         const { id, name, price, quantity } = selectedProduct;
         
         if (quantity === 0) {
-            showToast('Quantity must be at least 1', 'error');
+            showToast('يجب ألا تقل الكمية عن 1', 'error');
             return;
         }
         
@@ -343,7 +343,7 @@
         if (existing) {
             const newQty = existing.quantity + quantity;
             // if (newQty > selectedProduct.stock) {
-            //     showToast('Not enough stock!', 'error');
+            //     showToast('المخزون غير كافٍ!', 'error');
             //     return;
             // }
             existing.quantity = newQty;
@@ -360,7 +360,7 @@
         saveCart();
         updateCartUI();
         closeQuantitySelector();
-        showToast(`${quantity}x ${name} added to cart!`, 'success');
+        showToast(`${quantity}× ${name} أُضيف إلى السلة!`, 'success');
         
         // Haptic feedback
         if (navigator.vibrate) navigator.vibrate(50);
@@ -376,7 +376,7 @@
     function addToCartdirectly(id, name, price, quantity) {
         
         if (quantity === 0) {
-            showToast('Quantity must be at least 1', 'error');
+            showToast('يجب ألا تقل الكمية عن 1', 'error');
             return;
         }
         
@@ -385,7 +385,7 @@
         if (existing) {
             const newQty = existing.quantity + quantity;
             // if (newQty > selectedProduct.stock) {
-            //     showToast('Not enough stock!', 'error');
+            //     showToast('المخزون غير كافٍ!', 'error');
             //     return;
             // }
             existing.quantity = newQty;
@@ -402,7 +402,7 @@
         saveCart();
         updateCartUI();
         closeQuantitySelector();
-        showToast(`${quantity}x ${name} added to cart!`, 'success');
+        showToast(`${quantity}× ${name} أُضيف إلى السلة!`, 'success');
         
         // Haptic feedback
         if (navigator.vibrate) navigator.vibrate(50);
@@ -425,7 +425,7 @@
                 cart = cart.filter(i => i.id !== productId);
             }  
             // else if (item.maxStock && newQty > item.maxStock) {
-            //     showToast('Not enough stock!', 'error');
+            //     showToast('المخزون غير كافٍ!', 'error');
             //     return;
             // } 
             else {
@@ -439,11 +439,11 @@
     // Clear cart
     function clearCart() {
         if (cart.length === 0) return;
-        if (confirm('Clear all items from cart?')) {
+        if (confirm('إفراغ السلة all items from cart?')) {
             cart = [];
             saveCart();
             updateCartUI();
-            showToast('Cart cleared', 'info');
+            showToast('تم إفراغ السلة', 'info');
         }
     }
 
@@ -455,11 +455,11 @@
         const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
         const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
         
-        // itemCount.textContent = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
+        // itemCount.textContent = `${totalItems} عنصر`;
         cartTotal.textContent = `$${total.toFixed(2)}`;
         
         if (cart.length === 0) {
-            cartItems.innerHTML = '<p class="empty-cart">Your cart is empty</p>';
+            cartItems.innerHTML = '<p class="empty-cart">السلة فارغة</p>';
             document.getElementById('cart-bottom-sheet').classList.remove('has-items');
             return;
         }
@@ -472,9 +472,9 @@
                     <div class="cart-item-price">$${item.price.toFixed(2)} x ${item.quantity}</div>
                 </div>
                 <div class="cart-item-actions">
-                    <button onclick="updateQuantity(${item.id}, -1)" aria-label="Decrease quantity">−</button>
+                    <button onclick="updateQuantity(${item.id}, -1)" aria-label="تقليل الكمية">−</button>
                     <span>${item.quantity}</span>
-                    <button onclick="updateQuantity(${item.id}, 1)" aria-label="Increase quantity">+</button>
+                    <button onclick="updateQuantity(${item.id}, 1)" aria-label="زيادة الكمية">+</button>
                 </div>
             </div>
         `).join('');
@@ -490,7 +490,7 @@
     // Checkout
     function checkout() {
         if (cart.length === 0) {
-            showToast('Cart is empty!', 'error');
+            showToast('السلة فارغة!', 'error');
             return;
         }
         const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -523,7 +523,7 @@
         const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
         
         if (paidAmount < total) {
-            showToast('Insufficient payment!', 'error');
+            showToast('المبلغ المدفوع غير كافٍ!', 'error');
             return;
         }
 
@@ -541,7 +541,7 @@
         const btn = document.querySelector('.modal-footer .btn-success');
         const originalText = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جارٍ المعالجة...';
 
         fetch('/api/create-order/', {
             method: 'POST',
@@ -556,19 +556,19 @@
             if (data.success) {
                 clearCart();
                 closeCheckout();
-                showToast('Order completed! #' + data.order_number, 'success');
+                showToast('اكتمل الطلب رقم ' + data.order_number, 'success');
                 setTimeout(() => {
                     window.location.href = `/order/success/${data.order_id}/`;
                 }, 1500);
             } else {
-                showToast(data.error || 'Error processing order', 'error');
+                showToast(data.error || 'حدث خطأ أثناء معالجة الطلب', 'error');
                 btn.disabled = false;
                 btn.innerHTML = originalText;
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            showToast('Network error. Please try again.', 'error');
+            showToast('حدث خطأ في الاتصال بالشبكة. يُرجى المحاولة مجددًا.', 'error');
             btn.disabled = false;
             btn.innerHTML = originalText;
         });

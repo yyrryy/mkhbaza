@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Employee Todos{% endblock %}
+{% block title %}الموظف قائمة المهام{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -32,44 +32,44 @@
 
 {% block content %}
 <div class="todos-container">
-    <h1><i class="fas fa-tasks"></i> Employee Todos</h1>
+    <h1><i class="fas fa-tasks"></i> الموظف قائمة المهام</h1>
 
     {% if can_create_todos %}
     <section class="todo-panel">
-        <h2>Create and assign a todo</h2>
+        <h2>إنشاء مهمة وتعيينها</h2>
         {% if form.errors %}
         <div class="todo-errors" role="alert">{{ form.errors }}</div>
         {% endif %}
         {% if not has_employees %}
-        <p>Add employee profiles before assigning todos.</p>
+        <p>أضف ملفات الموظفين قبل تعيين المهام.</p>
         {% else %}
         <form method="post" class="todo-form">
             {% csrf_token %}
             <div>
-                <label for="{{ form.title.id_for_label }}">Task</label>
+                <label for="{{ form.title.id_for_label }}">المهمة</label>
                 {{ form.title }}
             </div>
             <div>
-                <label for="{{ form.assigned_to.id_for_label }}">Assign to</label>
+                <label for="{{ form.assigned_to.id_for_label }}">تعيين إلى</label>
                 {{ form.assigned_to }}
             </div>
             <div class="full-width">
-                <label for="{{ form.description.id_for_label }}">Details</label>
+                <label for="{{ form.description.id_for_label }}">التفاصيل</label>
                 {{ form.description }}
             </div>
             <div>
-                <label for="{{ form.due_date.id_for_label }}">Due date</label>
+                <label for="{{ form.due_date.id_for_label }}">تاريخ الاستحقاق</label>
                 {{ form.due_date }}
             </div>
             <div class="full-width">
-                <button type="submit"><i class="fas fa-plus"></i> Create todo</button>
+                <button type="submit"><i class="fas fa-plus"></i> إنشاء المهمة</button>
             </div>
         </form>
         {% endif %}
     </section>
     {% endif %}
 
-    <section class="todo-list" aria-label="Todos">
+    <section class="todo-list" aria-label="قائمة المهام">
         {% for todo in todos %}
         <article class="todo-item">
             <div>
@@ -77,24 +77,24 @@
                 {% if todo.description %}<p>{{ todo.description|linebreaksbr }}</p>{% endif %}
                 <p class="todo-meta">
                     {% if can_create_todos %}{{ todo.assigned_to.name }} · {% endif %}
-                    {% if todo.due_date %}Due {{ todo.due_date|date:"M j, Y" }} · {% endif %}
-                    Created {{ todo.created_at|date:"M j, Y" }}
+                    {% if todo.due_date %}تستحق في {{ todo.due_date|date:"d/m/Y" }} · {% endif %}
+                    أُنشئت في {{ todo.created_at|date:"d/m/Y" }}
                 </p>
             </div>
             <form method="post" action="{% url 'update_todo_status' todo.id %}" class="todo-status-form">
                 {% csrf_token %}
-                <label class="sr-only" for="todo-status-{{ todo.id }}">Status for {{ todo.title }}</label>
+                <label class="sr-only" for="todo-status-{{ todo.id }}">حالة المهمة: {{ todo.title }}</label>
                 <select id="todo-status-{{ todo.id }}" class="todo-input" name="status">
                     {% for value, label in status_choices %}
                     <option value="{{ value }}" {% if todo.status == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
-                <button type="submit">Update</button>
+                <button type="submit">تحديث</button>
             </form>
         </article>
         {% empty %}
         <div class="todo-empty">
-            {% if can_create_todos %}No todos yet. Create one above.{% else %}You have no todos assigned.{% endif %}
+            {% if can_create_todos %}لا توجد مهام بعد. أنشئ مهمة من الأعلى.{% else %}لا توجد مهام معيّنة لك.{% endif %}
         </div>
         {% endfor %}
     </section>

@@ -10,7 +10,7 @@
         max-width: 1180px;
         margin: 0 auto;
         padding: 28px 20px 48px;
-        font-family: Tahoma, Arial, sans-serif;
+        font-family: 'Tajawal', Tahoma, Arial, sans-serif;
     }
 
     .reports-header {
@@ -300,11 +300,34 @@
                     </div>
                     <span class="stock-value">{{ ingredient.quantity|floatformat:2 }} {{ ingredient.unit }}</span>
                 </div>
-                {% empty %}
-                    {% if not low_stock_products %}
-                    <p class="empty-state">لا توجد تنبيهات بشأن انخفاض المخزون.</p>
-                    {% endif %}
                 {% endfor %}
+                {% if not low_stock_products and not low_stock_ingredients %}
+                <p class="empty-state">لا توجد تنبيهات بشأن انخفاض المخزون.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="report-section">
+            <h2>
+                <i class="fas fa-money-check-dollar"></i> شيكات تستحق خلال يومين
+                <span class="alert-count">{{ cheques_due_count }}</span>
+            </h2>
+            <div class="stock-list">
+                {% for payment in cheques_due_soon %}
+                <div class="stock-item">
+                    <div>
+                        <div class="item-name">شيك للمورّد: {{ payment.invoice.supplier.name }}</div>
+                        <div class="item-meta">
+                            فاتورة {{ payment.invoice.invoice_number|default:payment.invoice.pk }}
+                            · الاستحقاق {{ payment.due_date|date:"d/m/Y" }}
+                        </div>
+                    </div>
+                    <span class="stock-value">${{ payment.amount|floatformat:2 }}</span>
+                </div>
+                {% endfor %}
+                {% if not cheques_due_soon %}
+                <p class="empty-state">لا توجد شيكات تستحق خلال اليومين القادمين.</p>
+                {% endif %}
             </div>
         </section>
 
@@ -314,7 +337,14 @@
                 {% for entry in recent_transactions %}
                 <div class="transaction-item">
                     <div>
-                        <div class="item-name">{{ entry.description }}</div>
+                        <div class="item-name">
+                            {{ entry.description }}
+                            {% if entry.destination_employee %}
+                            <span class="item-meta">— الموظف: {{ entry.destination_employee.name }}</span>
+                            {% elif entry.destination_supplier %}
+                            <span class="item-meta">— المورّد: {{ entry.destination_supplier.name }}</span>
+                            {% endif %}
+                        </div>
                         <div class="item-meta">{{ entry.created_at|date:"d/m/Y H:i" }}</div>
                     </div>
                     <span class="transaction-amount {{ entry.transaction_type }}">

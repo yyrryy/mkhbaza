@@ -1,7 +1,10 @@
 import os
 from pathlib import Path
+# load .env file
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = 'django-insecure-your-secret-key-here'
 
@@ -56,28 +59,27 @@ TEMPLATES = [
 WSGI_APPLICATION = 'bakery_pos.wsgi.application'
 
 # Database - Use PostgreSQL for production, SQLite for dev
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-        'OPTIONS': {
-            'timeout': 20,  # Handle busy database
+usesqlite = os.getenv('HOME')=='/home/aaliali' or os.getenv('DEBUG')=='True'
+if usesqlite:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
         }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME'),        # Replace with your database name
+            'USER': os.getenv('DB_USER'),     # Replace with your database user
+            'PASSWORD': os.getenv('DB_PASSWORD'), # Replace with your database password
+            'HOST': os.getenv('DB_HOST'),         # Or your database server address
+            'PORT': os.getenv('DB_PORT'),              # Default PostgreSQL port
+        }
+    }
 
-# For production, use PostgreSQL with connection pooling
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'bakery_pos',
-#         'USER': 'bakery_user',
-#         'PASSWORD': 'password',
-#         'HOST': 'localhost',
-#         'PORT': '5432',
-#         'CONN_MAX_AGE': 600,  # Connection pooling
-#     }
-# }
+
 
 # Cache - Use Redis for production
 CACHES = {

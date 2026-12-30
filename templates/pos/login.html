@@ -1,12 +1,12 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Login - Bakery POS</title>
+    <title>تسجيل الدخول - نظام المخبز</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -15,7 +15,7 @@
         }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Tajawal', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background: linear-gradient(135deg, #faf0e6 0%, #d4a373 100%);
             min-height: 100vh;
             display: flex;
@@ -189,8 +189,8 @@
     <div class="login-container">
         <div class="login-header">
             <i class="fas fa-bread-slice login-icon"></i>
-            <h1>Bakery POS</h1>
-            <p>Sign in to start selling</p>
+            <h1>نظام المخبز</h1>
+            <p>سجّل الدخول لبدء البيع</p>
         </div>
 
         {% if error %}
@@ -204,12 +204,12 @@
             {% csrf_token %}
             <div class="form-group">
                 <label for="username">
-                    <i class="fas fa-user"></i> Username
+                    <i class="fas fa-user"></i> اسم المستخدم
                 </label>
                 <div class="input-wrapper">
                     <i class="fas fa-user"></i>
                     <input type="text" id="username" name="username" 
-                           placeholder="Enter your username" 
+                           placeholder="أدخل اسم المستخدم" 
                            value="{{ username|default:'' }}"
                            autofocus
                            required>
@@ -218,24 +218,24 @@
 
             <div class="form-group">
                 <label for="password">
-                    <i class="fas fa-lock"></i> Password
+                    <i class="fas fa-lock"></i> كلمة المرور
                 </label>
                 <div class="input-wrapper">
                     <i class="fas fa-lock"></i>
                     <input type="password" id="password" name="password" 
-                           placeholder="Enter your password"
+                           placeholder="أدخل كلمة المرور"
                            required>
                 </div>
             </div>
 
             <button type="submit" class="login-btn">
                 <i class="fas fa-sign-in-alt"></i>
-                Sign In
+                تسجيل الدخول
             </button>
         </form>
 
         <div class="login-footer">
-            <p>© 2026 Bakery POS. All rights reserved.</p>
+            <p>© 2026 نظام المخبز. الكل rights reserved.</p>
         </div>
     </div>
 

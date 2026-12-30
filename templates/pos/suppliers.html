@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Suppliers{% endblock %}
+{% block title %}المورّدs{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -28,34 +28,34 @@
 {% block content %}
 <div class="suppliers-container">
     <header class="suppliers-header">
-        <h1><i class="fas fa-truck"></i> Suppliers</h1>
+        <h1><i class="fas fa-truck"></i> المورّدs</h1>
         <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Admin dashboard
+            <i class="fas fa-arrow-left"></i> لوحة تحكم الإدارة
         </a>
     </header>
 
     <section class="suppliers-panel">
-        <h2>Add supplier</h2>
+        <h2>إضافة مورّد</h2>
         {% if form.errors %}
         <div class="supplier-errors" role="alert">{{ form.errors }}</div>
         {% endif %}
         <form method="post" class="supplier-form">
             {% csrf_token %}
-            <div><label for="{{ form.name.id_for_label }}">Supplier name</label>{{ form.name }}</div>
-            <div><label for="{{ form.contact_person.id_for_label }}">Contact person</label>{{ form.contact_person }}</div>
-            <div><label for="{{ form.phone.id_for_label }}">Phone</label>{{ form.phone }}</div>
-            <div><label for="{{ form.email.id_for_label }}">Email</label>{{ form.email }}</div>
-            <div><label for="{{ form.address.id_for_label }}">Address</label>{{ form.address }}</div>
-            <button type="submit"><i class="fas fa-plus"></i> Add supplier</button>
+            <div><label for="{{ form.name.id_for_label }}">المورّد name</label>{{ form.name }}</div>
+            <div><label for="{{ form.contact_person.id_for_label }}">الشخص المسؤول</label>{{ form.contact_person }}</div>
+            <div><label for="{{ form.phone.id_for_label }}">الهاتف</label>{{ form.phone }}</div>
+            <div><label for="{{ form.email.id_for_label }}">البريد الإلكتروني</label>{{ form.email }}</div>
+            <div><label for="{{ form.address.id_for_label }}">العنوان</label>{{ form.address }}</div>
+            <button type="submit"><i class="fas fa-plus"></i> إضافة مورّد</button>
         </form>
     </section>
 
     <section class="supplier-list">
-        <h2>Supplier list</h2>
+        <h2>المورّد list</h2>
         <div style="overflow-x:auto">
             <table class="supplier-table">
                 <thead>
-                    <tr><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Address</th></tr>
+                    <tr><th>الاسم</th><th>جهة الاتصال</th><th>الهاتف</th><th>البريد الإلكتروني</th><th>العنوان</th></tr>
                 </thead>
                 <tbody>
                     {% for supplier in suppliers %}
@@ -67,7 +67,7 @@
                         <td>{{ supplier.address|default:"—" }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="5">No suppliers have been added.</td></tr>
+                    <tr><td colspan="5">لم تتم إضافة أي مورّدين بعد.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

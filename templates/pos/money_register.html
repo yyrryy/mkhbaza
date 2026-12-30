@@ -1,79 +1,49 @@
 {% extends 'base.html' %}
 
-{% block title %}Money Register{% endblock %}
+{% block title %}سجل النقدية{% endblock %}
 
 {% block extra_css %}
-<style>
-    .register-container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
-    .register-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
-    .register-panel, .register-summary, .register-list { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-    .register-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-    .register-tab { border: 1px solid #ced4da; border-radius: 6px; padding: 9px 16px; background: #f8f9fa; font: inherit; font-weight: 600; cursor: pointer; }
-    .register-tab.active { background: #2d6a4f; border-color: #2d6a4f; color: #fff; }
-    .register-tab-panel { display: none; }
-    .register-tab-panel.active { display: block; }
-    .register-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .register-form .full-width { grid-column: 1 / -1; }
-    .register-form label { display: block; font-weight: 600; margin-bottom: 6px; }
-    .register-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
-    .register-form button { grid-column: 1 / -1; justify-self: start; border: 0; border-radius: 6px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-    .register-errors { color: #b02a37; margin: 0 0 12px; }
-    .register-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .register-total { padding: 14px; border-radius: 8px; background: #f8f9fa; }
-    .register-total strong { display: block; font-size: 1.2rem; margin-top: 5px; }
-    .register-table { width: 100%; border-collapse: collapse; }
-    .register-table th, .register-table td { text-align: left; padding: 10px; border-bottom: 1px solid #e9ecef; }
-    .register-table th { color: #495057; }
-    .money-in { color: #2d6a4f; font-weight: 600; }
-    .money-out { color: #b02a37; font-weight: 600; }
-    @media (max-width: 600px) {
-        .register-header { align-items: stretch; flex-direction: column; }
-        .register-form, .register-totals { grid-template-columns: 1fr; }
-        .register-form button, .register-form .full-width { grid-column: auto; }
-        .register-table { font-size: .875rem; }
-        .register-table th, .register-table td { padding: 8px 4px; }
-    }
-</style>
+
 {% endblock %}
 
 {% block content %}
 <div class="register-container">
     <header class="register-header">
         <div>
-            <h1><i class="fas fa-cash-register"></i> Money Register</h1>
+            <h1><i class="fas fa-cash-register"></i> سجل النقدية</h1>
             <form method="get" style="margin-top:10px;">
-                <label for="register-date">Day</label>
+                <label for="register-date">اليوم</label>
                 <input id="register-date" class="register-input" style="width:auto;" type="date" name="date" value="{{ report_date|date:'Y-m-d' }}" onchange="this.form.submit()">
             </form>
         </div>
         <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">
-            <i class="fas fa-arrow-left"></i> Admin dashboard
+            <i class="fas fa-arrow-left"></i> لوحة تحكم الإدارة
         </a>
     </header>
 
-    <section class="register-summary" aria-label="Register totals">
+    <section class="register-summary" aria-label="إجمالي السجل">
         <div class="register-totals">
-            <div class="register-total">Money in<strong class="money-in">${{ money_in|floatformat:2 }}</strong></div>
-            <div class="register-total">Money out<strong class="money-out">${{ money_out|floatformat:2 }}</strong></div>
-            <div class="register-total">Balance<strong>${{ balance|floatformat:2 }}</strong></div>
+            <div class="register-total">إيرادات<strong class="money-in">${{ money_in|floatformat:2 }}</strong></div>
+            <div class="register-total">مصروفات<strong class="money-out">${{ money_out|floatformat:2 }}</strong></div>
+            <div class="register-total">الرصيد<strong>${{ balance|floatformat:2 }}</strong></div>
         </div>
     </section>
-
+    <!-- ins and outs section -->
     <section class="register-panel">
-        <h2>Record a transaction</h2>
-        <div class="register-tabs" role="tablist" aria-label="Transaction type">
-            <button type="button" id="tab-in" class="register-tab {% if active_tab == 'in' %}active{% endif %}" role="tab" aria-controls="panel-in" aria-selected="{% if active_tab == 'in' %}true{% else %}false{% endif %}" data-tab="in">Money in</button>
-            <button type="button" id="tab-out" class="register-tab {% if active_tab == 'out' %}active{% endif %}" role="tab" aria-controls="panel-out" aria-selected="{% if active_tab == 'out' %}true{% else %}false{% endif %}" data-tab="out">Money out</button>
+        <h2>تسجيل معاملة</h2>
+        <div class="register-tabs" role="tablist" aria-label="نوع المعاملة">
+            <button type="button" id="tab-in" class="register-tab {% if active_tab == 'in' %}active{% endif %}" role="tab" aria-controls="panel-in" aria-selected="{% if active_tab == 'in' %}true{% else %}false{% endif %}" data-tab="in">إيرادات</button>
+            <button type="button" id="tab-out" class="register-tab {% if active_tab == 'out' %}active{% endif %}" role="tab" aria-controls="panel-out" aria-selected="{% if active_tab == 'out' %}true{% else %}false{% endif %}" data-tab="out">مصروفات</button>
         </div>
         <div id="panel-in" class="register-tab-panel {% if active_tab == 'in' %}active{% endif %}" role="tabpanel" aria-labelledby="tab-in">
             {% if incoming_form.errors %}<div class="register-errors" role="alert">{{ incoming_form.errors }}</div>{% endif %}
             <form method="post" class="register-form">
                 {% csrf_token %}
                 <input type="hidden" name="transaction_type" value="in">
-                <div><label for="{{ incoming_form.amount.id_for_label }}">Amount</label>{{ incoming_form.amount }}</div>
-                <div><label for="{{ incoming_form.category.id_for_label }}">Category</label>{{ incoming_form.category }}</div>
-                <div><label for="{{ incoming_form.description.id_for_label }}">Description</label>{{ incoming_form.description }}</div>
-                <button type="submit"><i class="fas fa-arrow-down"></i> Record money in</button>
+                <div><label for="{{ incoming_form.amount.id_for_label }}">المبلغ</label>{{ incoming_form.amount }}</div>
+                <div><label for="{{ incoming_form.category.id_for_label }}">الفئة</label>{{ incoming_form.category }}</div>
+                <div><label for="{{ incoming_form.description.id_for_label }}">الوصف</label>{{ incoming_form.description }}</div>
+                <button type="submit"><i class="fas fa-arrow-down"></i> تسجيل إيراد</button>
             </form>
         </div>
         <div id="panel-out" class="register-tab-panel {% if active_tab == 'out' %}active{% endif %}" role="tabpanel" aria-labelledby="tab-out">
@@ -81,27 +51,27 @@
             <form method="post" class="register-form">
                 {% csrf_token %}
                 <input type="hidden" name="transaction_type" value="out">
-                <div><label for="{{ outgoing_form.amount.id_for_label }}">Amount</label>{{ outgoing_form.amount }}</div>
-                <div><label for="{{ outgoing_form.category.id_for_label }}">Category</label>{{ outgoing_form.category }}</div>
-                <div class="full-width"><label for="{{ outgoing_form.description.id_for_label }}">Description</label>{{ outgoing_form.description }}</div>
-                <div class="destination-employee"><label for="{{ outgoing_form.destination_employee.id_for_label }}">Employee</label>{{ outgoing_form.destination_employee }}</div>
-                <div class="destination-supplier"><label for="{{ outgoing_form.destination_supplier.id_for_label }}">Supplier</label>{{ outgoing_form.destination_supplier }}</div>
-                <button type="submit"><i class="fas fa-arrow-up"></i> Record money out</button>
+                <div><label for="{{ outgoing_form.amount.id_for_label }}">المبلغ</label>{{ outgoing_form.amount }}</div>
+                <div><label for="{{ outgoing_form.category.id_for_label }}">الفئة</label>{{ outgoing_form.category }}</div>
+                <div class="full-width"><label for="{{ outgoing_form.description.id_for_label }}">الوصف</label>{{ outgoing_form.description }}</div>
+                <div class="destination-employee"><label for="{{ outgoing_form.destination_employee.id_for_label }}">الموظف</label>{{ outgoing_form.destination_employee }}</div>
+                <div class="destination-supplier"><label for="{{ outgoing_form.destination_supplier.id_for_label }}">المورّد</label>{{ outgoing_form.destination_supplier }}</div>
+                <button type="submit"><i class="fas fa-arrow-up"></i> تسجيل مصروف</button>
             </form>
         </div>
     </section>
 
     <section class="register-list">
-        <h2>Transactions for {{ report_date|date:"M j, Y" }}</h2>
+        <h2>المعاملات بتاريخ {{ report_date|date:"d/m/Y" }}</h2>
         <div style="overflow-x:auto">
             <table class="register-table">
                 <thead>
-                    <tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Recorded by</th></tr>
+                    <tr><th>التاريخ</th><th>النوع</th><th>الفئة</th><th>الوصف</th><th>المبلغ</th><th>سجّلها</th></tr>
                 </thead>
                 <tbody>
                     {% for entry in transactions %}
                     <tr>
-                        <td>{{ entry.created_at|date:"M j, Y H:i" }}</td>
+                        <td>{{ entry.created_at|date:"d/m/Y H:i" }}</td>
                         <td>{{ entry.get_transaction_type_display }}</td>
                         <td>{{ entry.category|default:"—" }}</td>
                         <td>
@@ -115,7 +85,7 @@
                         <td>{{ entry.created_by.username|default:"—" }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="6">No transactions have been recorded.</td></tr>
+                    <tr><td colspan="6">لم تُسجّل أي معاملات بعد.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

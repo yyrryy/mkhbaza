@@ -3,6 +3,7 @@ from django.core.validators import MinValueValidator
 from django.contrib.auth.models import User
 from django.utils import timezone
 from decimal import Decimal
+from .storage import PrivateChequeStorage
 
 class Category(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -301,6 +302,41 @@ class PurchaseInvoiceItem(models.Model):
         item = self.product or self.ingredient
         return f"{self.quantity}x {item.name}"
 
+
+class Supplierpayment(models.Model):
+    PAYMENT_METHOD_CHOICES = [
+        ('cash', 'Espèce'),
+        ('cheque', 'Chèque'),
+    ]
+
+    invoice = models.ForeignKey(PurchaseInvoice, on_delete=models.CASCADE, related_name='payments')
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES, default='cash')
+    payment_date = models.DateField(default=timezone.localdate)
+    due_date = models.DateField(null=True, blank=True)
+    cheque_image = models.ImageField(
+        upload_to='supplier_cheques/',
+        storage=PrivateChequeStorage(),
+        null=True,
+        blank=True,
+    )
+    notes = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name='supplier_payments'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-payment_date', '-created_at']
+
+    def __str__(self):
+        return f"Payment for {self.invoice}: {self.amount}"
+
+
 class Ingredient(models.Model):
     name = models.CharField(max_length=150, unique=True)
     unit = models.CharField(max_length=20, default='kg')
@@ -318,6 +354,63 @@ class Ingredient(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.quantity} {self.unit})"
+
+
+class Operation(models.Model):
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_operations'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+
+    def __str__(self):
+        return self.name
+
+
+class OperationIngredient(models.Model):
+    operation = models.ForeignKey(Operation, on_delete=models.CASCADE, related_name='items')
+    ingredient = models.ForeignKey(Ingredient, on_delete=models.PROTECT, related_name='operations')
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        validators=[MinValueValidator(Decimal('0.001'))],
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['operation', 'ingredient'],
+                name='unique_operation_ingredient',
+            ),
+        ]
+        ordering = ['ingredient__name']
+
+    def __str__(self):
+        return f"{self.operation}: {self.quantity} {self.ingredient.unit} {self.ingredient.name}"
+
+
+class OperationRun(models.Model):
+    operation = models.ForeignKey(Operation, on_delete=models.PROTECT, related_name='runs')
+    employee = models.ForeignKey(
+        Employee, on_delete=models.SET_NULL, null=True, related_name='operation_runs'
+    )
+    batch_count = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    date = models.DateField(default=timezone.localdate, db_index=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name='registered_operation_runs'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.operation} x{self.batch_count} ({self.date})"
 
 
 class IngredientLog(models.Model):

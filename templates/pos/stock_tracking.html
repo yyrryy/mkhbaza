@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Daily Stock{% endblock %}
+{% block title %}المخزون اليومي{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -29,13 +29,13 @@
 <div class="st-container">
     {% csrf_token %}
     <div class="st-header">
-        <h1><i class="fas fa-chart-line"></i> Daily Production &amp; Stock</h1>
+        <h1><i class="fas fa-chart-line"></i> الإنتاج والمخزون اليومي</h1>
         <div class="st-actions">
-            <a href="{% url 'admin_dashboard' %}" class="st-btn"><i class="fas fa-arrow-left"></i> Back</a>
+            <a href="{% url 'admin_dashboard' %}" class="st-btn"><i class="fas fa-arrow-left"></i> رجوع</a>
             <a href="?date={{ prev_day|date:'Y-m-d' }}" class="st-btn">&laquo;</a>
             <form method="get"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" onchange="this.form.submit()" class="st-btn"></form>
             {% if next_day %}<a href="?date={{ next_day|date:'Y-m-d' }}" class="st-btn">&raquo;</a>{% endif %}
-            <button class="st-btn primary" id="saveBtn" onclick="saveStock()"><i class="fas fa-save"></i> Save</button>
+            <button class="st-btn primary" id="saveBtn" onclick="saveStock()"><i class="fas fa-save"></i> حفظ</button>
         </div>
     </div>
 
@@ -44,36 +44,36 @@
             <thead>
                 <tr>
                     <th rowspan="2">Product</th>
-                    <th colspan="3" class="num group-start">Produced</th>
-                    <th colspan="3" class="num group-start">Remaining</th>
+                    <th colspan="3" class="num group-start">الإنتاج</th>
+                    <th colspan="3" class="num group-start">المتبقي</th>
                 </tr>
                 <tr>
-                    <th class="num group-start">{{ day|date:"D d/m" }}</th>
-                    <th class="num">{{ last_week|date:"D d/m" }}</th>
-                    <th class="num">Diff</th>
-                    <th class="num group-start">{{ day|date:"D d/m" }}</th>
-                    <th class="num">{{ last_week|date:"D d/m" }}</th>
-                    <th class="num">Diff</th>
+                    <th class="num group-start">{{ day|date:"d/m" }}</th>
+                    <th class="num">{{ last_week|date:"d/m" }}</th>
+                    <th class="num">الفرق</th>
+                    <th class="num group-start">{{ day|date:"d/m" }}</th>
+                    <th class="num">{{ last_week|date:"d/m" }}</th>
+                    <th class="num">الفرق</th>
                 </tr>
             </thead>
             <tbody>
                 {% for r in rows %}
                 <tr>
                     <td>{{ r.product.name }}<div class="st-cat">{{ r.product.category.name }}{% if r.product.tray_size %} · {{ r.product.tray_size }}/tray{% endif %}</div></td>
-                    <td class="num group-start">{%% if r.product.tray_size %%}<input type="number" step="any" min="0" class="st-tray" data-size="{{ r.product.tray_size }}" placeholder="trays" style="width:60px"> {%% endif %%}<input type="number" step="any" min="0" class="st-input" data-field="produced" data-product="{{ r.product.id }}" value="{% if r.produced is not None %}{{ r.produced|floatformat:"-2" }}{% endif %}"></td>
+                    <td class="num group-start">{%% if r.product.tray_size %%}<input type="number" step="any" min="0" class="st-tray" data-size="{{ r.product.tray_size }}" placeholder="صوانٍ" style="width:60px"> {%% endif %%}<input type="number" step="any" min="0" class="st-input" data-field="produced" data-product="{{ r.product.id }}" value="{% if r.produced is not None %}{{ r.produced|floatformat:"-2" }}{% endif %}"></td>
                     <td class="num">{% if r.produced_prev is None %}<span class="muted">–</span>{% else %}{{ r.produced_prev|floatformat:"-2" }}{% endif %}</td>
                     <td class="num {% if r.produced_diff is None or r.produced_diff == 0 %}muted{% elif r.produced_diff > 0 %}up{% else %}down{% endif %}">{% if r.produced_diff is None %}–{% else %}{% if r.produced_diff > 0 %}+{% endif %}{{ r.produced_diff|floatformat:"-2" }}{% endif %}</td>
-                    <td class="num group-start">{%% if r.product.tray_size %%}<input type="number" step="any" min="0" class="st-tray" data-size="{{ r.product.tray_size }}" placeholder="trays" style="width:60px"> {%% endif %%}<input type="number" step="any" min="0" class="st-input" data-field="remaining" data-product="{{ r.product.id }}" value="{% if r.remaining is not None %}{{ r.remaining|floatformat:"-2" }}{% endif %}"></td>
+                    <td class="num group-start">{%% if r.product.tray_size %%}<input type="number" step="any" min="0" class="st-tray" data-size="{{ r.product.tray_size }}" placeholder="صوانٍ" style="width:60px"> {%% endif %%}<input type="number" step="any" min="0" class="st-input" data-field="remaining" data-product="{{ r.product.id }}" value="{% if r.remaining is not None %}{{ r.remaining|floatformat:"-2" }}{% endif %}"></td>
                     <td class="num">{% if r.remaining_prev is None %}<span class="muted">–</span>{% else %}{{ r.remaining_prev|floatformat:"-2" }}{% endif %}</td>
                     <td class="num {% if r.remaining_diff is None or r.remaining_diff == 0 %}muted{% elif r.remaining_diff > 0 %}down{% else %}up{% endif %}">{% if r.remaining_diff is None %}–{% else %}{% if r.remaining_diff > 0 %}+{% endif %}{{ r.remaining_diff|floatformat:"-2" }}{% endif %}</td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="7">No active products.</td></tr>
+                <tr><td colspan="7">لا توجد منتجات نشطة.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    <p class="st-note">Enter what was produced and what remained unsold at the end of the day, then Save. More remaining than the same day last week (red) suggests overproduction.</p>
+    <p class="st-note">أدخل كمية الإنتاج والكمية المتبقية غير المباعة في نهاية اليوم، ثم احفظ. تشير زيادة الكمية المتبقية مقارنة باليوم نفسه من الأسبوع الماضي (بالأحمر) إلى فائض في الإنتاج.</p>
 </div>
 {% endblock %}
 
@@ -96,8 +96,8 @@
             body: JSON.stringify({date: "{{ day|date:'Y-m-d' }}", entries: Object.values(map)})
         }).then(r => r.json()).then(d => {
             if (d.success) location.reload();
-            else { alert(d.error || 'Error'); btn.disabled = false; }
-        }).catch(() => { alert('Network error'); btn.disabled = false; });
+            else { alert(d.error || 'حدث خطأ'); btn.disabled = false; }
+        }).catch(() => { alert('حدث خطأ في الاتصال بالشبكة'); btn.disabled = false; });
     }
 </script>
 {% endblock %}

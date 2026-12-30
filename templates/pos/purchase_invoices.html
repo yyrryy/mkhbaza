@@ -4,30 +4,37 @@
 
 {% block extra_css %}
 <style>
-    .invoice-page { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
-    .invoice-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
-    .invoice-panel, .invoice-list { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
-    .invoice-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .invoice-form label { display: block; font-weight: 600; margin-bottom: 6px; }
-    .invoice-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
-    .invoice-form .full-width, .invoice-form button, .products-panel { grid-column: 1 / -1; }
-    .invoice-form button { justify-self: start; border: 0; border-radius: 6px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-    .invoice-errors { color: #b02a37; margin: 0 0 12px; }
-    .products-panel { display: none; border-top: 1px solid #e9ecef; padding-top: 14px; }
-    .products-panel.visible { display: block; }
-    .product-row, .invoice-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 100px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #edf0f4; }
-    .product-row:last-child, .invoice-row:last-child { border-bottom: 0; }
-    .quantity-input { width: 100%; box-sizing: border-box; border: 1px solid #ced4da; border-radius: 6px; padding: 8px; font: inherit; }
-    .muted { color: #7b8493; font-size: .88rem; }
-    .invoice-table { width: 100%; border-collapse: collapse; }
-    .invoice-table th, .invoice-table td { text-align: left; padding: 10px; border-bottom: 1px solid #e9ecef; }
-    @media (max-width: 600px) {
+    .invoice-page { max-width: 1160px; margin: 0 auto; padding: 28px 16px 48px; }
+    .invoice-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+    .invoice-title { display: flex; align-items: center; gap: 14px; }
+    .invoice-title-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #e8f4ed; color: #2d6a4f; font-size: 1.3rem; }
+    .invoice-title h1 { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .invoice-title p { margin: 3px 0 0; color: #6c757d; }
+    .invoice-list { overflow: hidden; background: #fff; border: 1px solid #e9ecef; border-radius: 16px; box-shadow: 0 4px 18px rgba(33, 37, 41, .045); }
+    .invoice-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 22px; }
+    .invoice-list-heading h2 { margin: 0; font-size: 1.15rem; }
+    .invoice-history-icon { color: #2d6a4f; margin-left: 6px; }
+    .invoice-count { color: #6c757d; font-size: .85rem; }
+    .invoice-table-wrap { overflow-x: auto; }
+    .invoice-table { width: 100%; min-width: 660px; border-collapse: collapse; }
+    .invoice-table th { background: #f8faf9; color: #495057; font-size: .78rem; font-weight: 800; text-align: right; white-space: nowrap; }
+    .invoice-table th, .invoice-table td { padding: 12px 14px; border-bottom: 1px solid #edf0ef; }
+    .invoice-table tbody tr:last-child td { border-bottom: 0; }
+    .invoice-table td { vertical-align: middle; }
+    .invoice-table tbody tr:hover { background: #fcfdfc; }
+    .invoice-number { font-weight: 700; color: #343a40; }
+    .invoice-total { color: #2d6a4f; font-weight: 800; white-space: nowrap; }
+    .invoice-row-actions { text-align: center !important; }
+    .invoice-view { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid #d5e6db; border-radius: 9px; background: #e8f4ed; color: #2d6a4f; text-decoration: none; }
+    .invoice-view:hover { background: #2d6a4f; color: #fff; }
+    .invoice-empty { text-align: center; color: #6c757d; padding: 26px !important; }
+    @media (max-width: 650px) {
+        .invoice-page { padding-top: 20px; }
         .invoice-header { align-items: stretch; flex-direction: column; }
-        .invoice-form { grid-template-columns: 1fr; }
-        .invoice-form .full-width, .invoice-form button, .products-panel { grid-column: auto; }
-        .product-row { grid-template-columns: minmax(0, 1fr) 90px; }
-        .product-row .muted { display: none; }
+        .invoice-title-icon { flex: 0 0 46px; width: 46px; height: 46px; }
+        .invoice-list-heading { align-items: flex-start; }
         .invoice-table { font-size: .875rem; }
+        .invoice-table th, .invoice-table td { padding: 10px 8px; }
     }
 </style>
 {% endblock %}
@@ -35,140 +42,46 @@
 {% block content %}
 <div class="invoice-page">
     <header class="invoice-header">
-        <h1><i class="fas fa-file-invoice-dollar"></i> Purchase invoices</h1>
-        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Admin dashboard</a>
+        <div class="invoice-title">
+            <span class="invoice-title-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+            <div>
+                <h1>فواتير المشتريات</h1>
+                <p>استعرض فواتير الموردين.</p>
+            </div>
+        </div>
+        <div>
+            <a href="{% url 'purchase_invoice_create' %}" class="btn btn-primary"><i class="fas fa-plus"></i> إنشاء فاتورة</a>
+            <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> لوحة تحكم الإدارة</a>
+        </div>
     </header>
 
-    <section class="invoice-panel">
-        <h2>Create purchase invoice</h2>
-        {% if form.errors %}
-        <div class="invoice-errors" role="alert">{{ form.errors }}</div>
-        {% endif %}
-        <form method="post" class="invoice-form">
-            {% csrf_token %}
-            <div>
-                <label for="{{ form.supplier.id_for_label }}">Supplier</label>
-                {{ form.supplier }}
-            </div>
-            <div>
-                <label for="{{ form.invoice_number.id_for_label }}">Invoice number</label>
-                {{ form.invoice_number }}
-            </div>
-            <div>
-                <label for="{{ form.invoice_date.id_for_label }}">Invoice date</label>
-                {{ form.invoice_date }}
-            </div>
-            <div class="full-width">
-                <label for="{{ form.notes.id_for_label }}">Notes</label>
-                {{ form.notes }}
-            </div>
-            <div id="products-panel" class="products-panel">
-                <h3>Assigned products and ingredients</h3>
-                <p id="products-empty" class="muted">No products or ingredients are assigned to this supplier.</p>
-                <div id="ingredients-list"></div>
-                <div id="products-list"></div>
-            </div>
-            <button type="submit"><i class="fas fa-save"></i> Save invoice and update stock</button>
-        </form>
-    </section>
-
     <section class="invoice-list">
-        <h2>Recent purchase invoices</h2>
-        <div style="overflow-x:auto">
+        <div class="invoice-list-heading">
+            <h2><i class="fas fa-clock invoice-history-icon"></i>آخر الفواتير</h2>
+            <span class="invoice-count">آخر ٢٠ فاتورة</span>
+        </div>
+        <div class="invoice-table-wrap">
             <table class="invoice-table">
-                <thead><tr><th>Date</th><th>Supplier</th><th>Invoice</th><th>Total</th></tr></thead>
+                <thead><tr><th>التاريخ</th><th>المورّد</th><th>رقم الفاتورة</th><th>الإجمالي</th><th>العناصر</th></tr></thead>
                 <tbody>
                     {% for invoice in invoices %}
                     <tr>
-                        <td>{{ invoice.invoice_date|date:"M j, Y" }}</td>
+                        <td>{{ invoice.invoice_date|date:"d/m/Y" }}</td>
                         <td>{{ invoice.supplier.name }}</td>
-                        <td>{{ invoice.invoice_number|default:"—" }}</td>
-                        <td>${{ invoice.total|floatformat:2 }}</td>
+                        <td class="invoice-number">{{ invoice.invoice_number|default:"—" }}</td>
+                        <td class="invoice-total">${{ invoice.total|floatformat:2 }}</td>
+                        <td class="invoice-row-actions">
+                            <a class="invoice-view" href="{% url 'purchase_invoice_detail' invoice.pk %}" target="_blank" rel="noopener noreferrer" aria-label="عرض عناصر الفاتورة {{ invoice.invoice_number|default:invoice.pk }}" title="عرض العناصر">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </a>
+                        </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="4">No purchase invoices yet.</td></tr>
+                    <tr><td colspan="5" class="invoice-empty">لا توجد فواتير مشتريات بعد.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </section>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-    const supplierSelect = document.getElementById('id_supplier');
-    const productsPanel = document.getElementById('products-panel');
-    const productsList = document.getElementById('products-list');
-    const ingredientsList = document.getElementById('ingredients-list');
-    const productsEmpty = document.getElementById('products-empty');
-
-    supplierSelect.addEventListener('change', async function () {
-        productsList.innerHTML = '';
-        ingredientsList.innerHTML = '';
-        productsEmpty.textContent = 'Loading assigned products...';
-        productsPanel.classList.add('visible');
-        if (!this.value) {
-            productsEmpty.textContent = 'Select a supplier to see its assigned products and ingredients.';
-            return;
-        }
-        const response = await fetch(`{% url 'purchase_invoice_products' %}?supplier_id=${encodeURIComponent(this.value)}`);
-        if (!response.ok) {
-            productsEmpty.textContent = 'Could not load products. Please try again.';
-            return;
-        }
-        const data = await response.json();
-        productsEmpty.style.display = data.products.length || data.ingredients.length ? 'none' : 'block';
-        if (data.ingredients.length) {
-            const heading = document.createElement('h4');
-            heading.textContent = 'Ingredients';
-            ingredientsList.appendChild(heading);
-        }
-        data.ingredients.forEach(ingredient => {
-            const row = document.createElement('div');
-            row.className = 'product-row';
-            const name = document.createElement('strong');
-            name.textContent = ingredient.name;
-            const unit = document.createElement('span');
-            unit.className = 'muted';
-            unit.textContent = ingredient.unit;
-            const quantity = document.createElement('input');
-            quantity.className = 'quantity-input';
-            quantity.type = 'number';
-            quantity.min = '0';
-            quantity.step = 'any';
-            quantity.name = `quantity_ingredient_${ingredient.id}`;
-            quantity.placeholder = 'Qty';
-            row.append(name, unit, quantity);
-            ingredientsList.appendChild(row);
-        });
-        if (data.products.length) {
-            const heading = document.createElement('h4');
-            heading.textContent = 'Products';
-            productsList.appendChild(heading);
-        }
-        data.products.forEach(product => {
-            const row = document.createElement('div');
-            row.className = 'product-row';
-            const name = document.createElement('strong');
-            name.textContent = product.name;
-            const cost = document.createElement('span');
-            cost.className = 'muted';
-            cost.textContent = `${product.cost} / ${product.unit}`;
-            const quantity = document.createElement('input');
-            quantity.className = 'quantity-input';
-            quantity.type = 'number';
-            quantity.min = '0';
-            quantity.step = '1';
-            quantity.name = `quantity_product_${product.id}`;
-            quantity.placeholder = 'Qty';
-            row.append(name, cost, quantity);
-            productsList.appendChild(row);
-        });
-    });
-
-    if (supplierSelect.value) {
-        supplierSelect.dispatchEvent(new Event('change'));
-    }
-</script>
 {% endblock %}

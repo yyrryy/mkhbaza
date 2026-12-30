@@ -4,12 +4,10 @@
 
 {% block extra_css %}
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap');
-
-    .work { max-width: 1000px; margin: 0 auto; padding: 16px 12px 32px; direction: rtl; font-family: 'Noto Kufi Arabic', Tahoma, Arial, sans-serif; }
+    .work { max-width: 1000px; margin: 0 auto; padding: 16px 12px 32px; direction: rtl; font-family: 'Tajawal', Tahoma, Arial, sans-serif; }
     .work > h1 { font-size: 1.65rem; margin: 4px 4px 20px; }
     .panel { background: #fff; border: 1px solid #e9ecef; border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(33, 37, 41, .04); }
-    .worker-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .worker-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
     .worker-tab { min-height: 52px; border: 1px solid #dfe7e2; border-radius: 12px; background: #f8faf9; color: #495057; font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; padding: 8px 4px; }
     .worker-tab i { display: block; color: #2d6a4f; font-size: 1rem; margin-bottom: 2px; }
     .worker-tab.active { background: #2d6a4f; border-color: #2d6a4f; color: #fff; box-shadow: 0 4px 10px rgba(45, 106, 79, .2); }
@@ -40,6 +38,22 @@
     .production-add:disabled { opacity: .7; cursor: wait; }
     .production-message { min-height: 18px; color: #2d6a4f; font-size: .75rem; font-weight: 600; }
     .production-message.error { color: #b02a37; }
+    .operation-error { padding: 10px 12px; margin-bottom: 12px; border: 1px solid #f1c2c7; border-radius: 10px; background: #fdebec; color: #842029; }
+    .operation-form-grid { display: grid; gap: 10px; }
+    .operation-form-grid label { display: block; margin-bottom: 5px; color: #495057; font-weight: 700; }
+    .operation-form-grid input, .operation-form-grid textarea, .operation-form-grid select { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #ced4da; border-radius: 9px; padding: 9px 10px; font: inherit; }
+    .operation-form-grid textarea { min-height: 76px; resize: vertical; }
+    .operation-recipe-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, .45fr) auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+    .operation-recipe-row label { font-size: .8rem; }
+    .operation-card { padding: 12px; border: 1px solid #e2eee7; border-radius: 12px; background: #f8faf9; }
+    .operation-card + .operation-card { margin-top: 10px; }
+    .operation-card h3 { margin: 0 0 5px; font-size: 1rem; }
+    .operation-card ul { margin: 8px 0; padding-right: 20px; color: #495057; }
+    .operation-card li + li { margin-top: 3px; }
+    .operation-edit-link { display: inline-block; margin-top: 6px; color: #2d6a4f; font-weight: 700; }
+    .operation-register-form { display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: end; gap: 8px; }
+    .operation-register-form label { display: block; margin-bottom: 5px; color: #495057; font-size: .8rem; font-weight: 700; }
+    .operation-register-form input, .operation-register-form select { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #ced4da; border-radius: 9px; padding: 9px 10px; font: inherit; }
     @media (min-width: 640px) {
         .work { padding: 24px 16px 40px; }
         .panel { padding: 20px; margin-bottom: 24px; }
@@ -52,8 +66,14 @@
         .production-product { flex: 1 1 220px; }
         .production-inputs { width: auto; min-width: 250px; }
         .worker-tabs { display: flex; gap: 10px; }
-        .worker-tab { min-width: 150px; padding: 10px 18px; }
+        .worker-tab { min-width: 125px; padding: 10px 14px; }
         .worker-tab i { display: inline-block; margin: 0 0 0 6px; }
+    }
+    @media (max-width: 420px) {
+        .worker-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .operation-recipe-row { grid-template-columns: minmax(0, 1fr) minmax(80px, .5fr); }
+        .operation-recipe-row .operation-remove-row { grid-column: 1 / -1; }
+        .operation-register-form { grid-template-columns: 1fr; }
     }
 </style>
 {% endblock %}
@@ -70,7 +90,7 @@
     {% endif %}
 
     <nav class="worker-tabs" role="tablist" aria-label="أقسام صفحة العامل">
-        <button type="button" class="worker-tab active" role="tab" aria-selected="true" aria-controls="tasks-panel" data-tab="tasks-panel">
+        <button type="button" class="worker-tab {% if not operations_tab_active %}active{% endif %}" role="tab" aria-selected="{% if not operations_tab_active %}true{% else %}false{% endif %}" aria-controls="tasks-panel" data-tab="tasks-panel">
             <i class="fas fa-tasks"></i> المهام
         </button>
         <button type="button" class="worker-tab" role="tab" aria-selected="false" aria-controls="production-panel" data-tab="production-panel">
@@ -79,9 +99,12 @@
         <button type="button" class="worker-tab" role="tab" aria-selected="false" aria-controls="inventory-panel" data-tab="inventory-panel">
             <i class="fas fa-boxes"></i> المخزون
         </button>
+        <button type="button" class="worker-tab {% if operations_tab_active %}active{% endif %}" role="tab" aria-selected="{% if operations_tab_active %}true{% else %}false{% endif %}" aria-controls="operations-panel" data-tab="operations-panel">
+            <i class="fas fa-kitchen-set"></i> العمليات
+        </button>
     </nav>
 
-    <section id="tasks-panel" class="panel tab-panel active" role="tabpanel">
+    <section id="tasks-panel" class="panel tab-panel {% if not operations_tab_active %}active{% endif %}" role="tabpanel">
         <h2>مهامي</h2>
         {% for todo in todos %}
         <div class="row">
@@ -166,7 +189,141 @@
             <button type="submit" class="btn-save">حفظ المخزون</button>
         </form>
     </section>
+
+    <section id="operations-panel" class="panel tab-panel {% if operations_tab_active %}active{% endif %}" role="tabpanel">
+        <h2>العمليات اليومية</h2>
+        <p class="muted">أنشئ وصفات العمليات بمكوناتها، ثم سجّل عدد الدفعات التي ستنفذها. يُخصم المخزون مباشرة عند التسجيل.</p>
+
+        <div class="operation-card">
+            <h3>{% if operation_form_values.operation_id %}تعديل عملية{% else %}إنشاء عملية{% endif %}</h3>
+            {% if operation_form_error %}<div class="operation-error" role="alert">{{ operation_form_error }}</div>{% endif %}
+            <form method="post" action="{% url 'save_operation_recipe' %}" class="operation-form-grid">
+                {% csrf_token %}
+                <input type="hidden" name="operation_id" value="{{ operation_form_values.operation_id }}">
+                <div>
+                    <label for="operation-name">اسم العملية</label>
+                    <input id="operation-name" name="name" type="text" maxlength="150" value="{{ operation_form_values.name }}" required>
+                </div>
+                <div>
+                    <label for="operation-description">الوصف (اختياري)</label>
+                    <textarea id="operation-description" name="description">{{ operation_form_values.description }}</textarea>
+                </div>
+                <div>
+                    <label>المكونات والكمية لكل دفعة</label>
+                    <div id="operation-recipe-rows">
+                        {% for row in operation_form_values.rows %}
+                        <div class="operation-recipe-row">
+                            <div>
+                                <label>المكوّن</label>
+                                <select name="ingredient_id">
+                                    <option value="">اختر مكوّنًا</option>
+                                    {% for ingredient in all_ingredients %}
+                                    <option value="{{ ingredient.id }}" {% if row.ingredient_id|stringformat:"s" == ingredient.id|stringformat:"s" %}selected{% endif %}>{{ ingredient.name }} ({{ ingredient.unit }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label>الكمية</label>
+                                <input name="ingredient_quantity" type="number" min="0.001" step="0.001" value="{{ row.quantity }}" placeholder="مثال: 400">
+                            </div>
+                            <button type="button" class="btn-save operation-remove-row" style="margin:0;background:#6c757d">حذف الصف</button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="button" class="btn-save" id="operation-add-row" style="margin-top:4px;background:#2867a7">إضافة مكوّن</button>
+                </div>
+                <button type="submit" class="btn-save">{% if operation_form_values.operation_id %}حفظ التعديلات{% else %}حفظ العملية{% endif %}</button>
+                {% if operation_form_values.operation_id %}
+                <a class="muted" href="{% url 'worker_home' %}?tab=operations">إلغاء التعديل</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="operation-card">
+            <h3>تسجيل عملية اليوم</h3>
+            {% if operation_run_error %}<div class="operation-error" role="alert">{{ operation_run_error }}</div>{% endif %}
+            {% if employee %}
+            {% if operations %}
+            <form method="post" action="{% url 'register_operation_run' %}" class="operation-register-form">
+                {% csrf_token %}
+                <div>
+                    <label for="operation-run-choice">العملية</label>
+                    <select id="operation-run-choice" name="operation_id" required>
+                        <option value="">اختر العملية</option>
+                        {% for operation in operations %}
+                        <option value="{{ operation.id }}" {% if operation_run_values.operation_id|stringformat:"s" == operation.id|stringformat:"s" %}selected{% endif %}>{{ operation.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="operation-batch-count">عدد الدفعات</label>
+                    <input id="operation-batch-count" name="batch_count" type="number" min="1" step="1" value="{{ operation_run_values.batch_count|default:'1' }}" required>
+                </div>
+                <button type="submit" class="btn-save" style="grid-column:1 / -1">تسجيل العملية وخصم المكونات</button>
+            </form>
+            {% else %}
+            <p class="muted">أنشئ عملية أولًا لتتمكن من تسجيلها.</p>
+            {% endif %}
+            {% else %}
+            <p class="muted">تسجيل العمليات متاح لحسابات الموظفين.</p>
+            {% endif %}
+        </div>
+
+        <div class="operation-card">
+            <h3>العمليات المسجلة اليوم</h3>
+            <div class="production-list">
+                {% for run in operation_runs_today %}
+                <div class="row">
+                    <div>
+                        <strong>{{ run.operation.name }}</strong>
+                        <div class="muted">{{ run.batch_count }} دفعة · {{ run.created_at|date:"H:i" }}</div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="muted">لم تُسجّل أي عمليات اليوم.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="operation-card">
+            <h3>قائمة العمليات ووصفاتها</h3>
+            {% for operation in operations %}
+            <div class="operation-card">
+                <h3>{{ operation.name }}</h3>
+                {% if operation.description %}<p class="muted">{{ operation.description|linebreaksbr }}</p>{% endif %}
+                <ul>
+                    {% for item in operation.items.all %}
+                    <li>{{ item.ingredient.name }} — {{ item.quantity }} {{ item.ingredient.unit }}</li>
+                    {% empty %}
+                    <li>لا توجد مكونات مسجلة.</li>
+                    {% endfor %}
+                </ul>
+                <a class="operation-edit-link" href="{% url 'worker_home' %}?tab=operations&amp;edit_operation={{ operation.id }}">تعديل العملية</a>
+            </div>
+            {% empty %}
+            <p class="muted">لا توجد عمليات بعد.</p>
+            {% endfor %}
+        </div>
+    </section>
 </div>
+<template id="operation-ingredient-row-template">
+    <div class="operation-recipe-row">
+        <div>
+            <label>المكوّن</label>
+            <select name="ingredient_id">
+                <option value="">اختر مكوّنًا</option>
+                {% for ingredient in all_ingredients %}
+                <option value="{{ ingredient.id }}">{{ ingredient.name }} ({{ ingredient.unit }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label>الكمية</label>
+            <input name="ingredient_quantity" type="number" min="0.001" step="0.001" placeholder="مثال: 400">
+        </div>
+        <button type="button" class="btn-save operation-remove-row" style="margin:0;background:#6c757d">حذف الصف</button>
+    </div>
+</template>
 <script>
     document.querySelectorAll('.worker-tab').forEach(function (tab) {
         tab.addEventListener('click', function () {
@@ -176,6 +333,20 @@
                 const isActive = item === tab;
                 item.classList.toggle('active', isActive);
                 item.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+
+            document.getElementById('operation-add-row').addEventListener('click', function () {
+                const template = document.getElementById('operation-ingredient-row-template');
+                document.getElementById('operation-recipe-rows').appendChild(template.content.cloneNode(true));
+            });
+
+            document.getElementById('operation-recipe-rows').addEventListener('click', function (event) {
+                if (event.target.closest('.operation-remove-row')) {
+                    const rows = document.querySelectorAll('#operation-recipe-rows .operation-recipe-row');
+                    if (rows.length > 1) {
+                        event.target.closest('.operation-recipe-row').remove();
+                    }
+                }
             });
 
             document.querySelectorAll('.tab-panel').forEach(function (panel) {

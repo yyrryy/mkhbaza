@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Assign Products{% endblock %}
+{% block title %}تعيين المنتجات{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -17,22 +17,22 @@
 {% block content %}
 <div class="pa-container">
     <header class="pa-header">
-        <h1><i class="fas fa-user-tag"></i> Assign Products</h1>
-        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Admin dashboard</a>
+        <h1><i class="fas fa-user-tag"></i> تعيين المنتجات</h1>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> لوحة تحكم الإدارة</a>
     </header>
     {% for product in products %}
     <div class="pa-row">
         <strong>{{ product.name }}</strong>
         <form method="post" action="{% url 'update_product_assignment' product.pk %}">
             {% csrf_token %}
-            <label class="pa-label">Employees {{ product.assign_form.assigned_to }}</label>
-            <label class="pa-label">Suppliers {{ product.assign_form.suppliers }}</label>
-            <label class="pa-label">Pieces per tray {{ product.assign_form.tray_size }}</label>
-            <button type="submit">Save</button>
+            <label class="pa-label">الموظفs {{ product.assign_form.assigned_to }}</label>
+            <label class="pa-label">المورّدs {{ product.assign_form.suppliers }}</label>
+            <label class="pa-label">عدد القطع في الصينية {{ product.assign_form.tray_size }}</label>
+            <button type="submit">حفظ</button>
         </form>
     </div>
     {% empty %}
-    <p>No products yet.</p>
+    <p>لا توجد منتجات بعد.</p>
     {% endfor %}
 </div>
 {% endblock %}

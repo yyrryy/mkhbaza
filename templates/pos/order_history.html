@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Order History{% endblock %}
+{% block title %}سجل الطلبات{% endblock %}
 
 {% block content %}
 <div class="history-container">
     <div class="history-header">
-        <h1><i class="fas fa-history"></i> Order History</h1>
+        <h1><i class="fas fa-history"></i> سجل الطلبات</h1>
         <a href="{% url 'pos_dashboard' %}" class="btn btn-primary">
-            <i class="fas fa-arrow-left"></i> Back to POS
+            <i class="fas fa-arrow-left"></i> العودة إلى نقطة البيع
         </a>
     </div>
 
@@ -37,7 +37,7 @@
                 
                 <div class="order-footer">
                     <div class="order-total">
-                        <strong>Total: ${{ order.total|floatformat:2 }}</strong>
+                        <strong>الإجمالي: ${{ order.total|floatformat:2 }}</strong>
                     </div>
                     <div class="order-actions">
                         <button onclick="viewOrder({{ order.id }})" class="btn btn-sm btn-secondary">
@@ -50,8 +50,8 @@
         {% else %}
             <div class="empty-state">
                 <i class="fas fa-shopping-bag"></i>
-                <h3>No orders yet</h3>
-                <p>Start selling to see orders here</p>
+                <h3>لا توجد طلبات بعد</h3>
+                <p>ابدأ البيع لعرض الطلبات هنا</p>
             </div>
         {% endif %}
     </div>
@@ -261,7 +261,7 @@
             .then(response => response.json())
             .then(data => {
                 // Show order details in a modal or redirect
-                alert(`Order #${data.order_number}\nTotal: $${data.total}\nStatus: ${data.status}`);
+                alert(`Order #${data.order_number}\nالإجمالي: $${data.total}\nالحالة: ${data.status}`);
                 // You can implement a more detailed modal here
             })
             .catch(error => {

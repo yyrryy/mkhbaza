@@ -1,13 +1,16 @@
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
 from django.urls import reverse
 from decimal import Decimal
 from datetime import timedelta
+from io import BytesIO
+from PIL import Image
 
 from .models import (
     Category, DailyStock, Employee, Ingredient, InventoryLog, MoneyTransaction,
-    Product, PurchaseInvoice, PurchaseInvoiceItem, Supplier, Todo,
+    Product, PurchaseInvoice, PurchaseInvoiceItem, Supplier, Supplierpayment, Todo,
 )
 from .voice_order import parse_voice_order
 from types import SimpleNamespace
@@ -353,6 +356,59 @@ class MoneyRegisterTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(MoneyTransaction.objects.count(), 0)
 
+    def test_cashier_can_record_cash_in_and_out_from_pos(self):
+        cashier_user = User.objects.create_user(username='cashier', password='password')
+        Employee.objects.create(user=cashier_user, name='Cashier', position='Cashier')
+        self.client.force_login(cashier_user)
+
+        pos_response = self.client.get(reverse('pos_dashboard'))
+        self.assertEqual(pos_response.status_code, 200)
+        self.assertContains(pos_response, 'class="register-panel"')
+        self.assertContains(pos_response, 'class="register-form"', count=2)
+        self.assertContains(pos_response, 'إيرادات')
+        self.assertContains(pos_response, 'مصروفات')
+        for kind, amount in (('in', '25.00'), ('out', '5.50')):
+            response = self.client.post(reverse('pos_cash_transaction'), {
+                'transaction_type': kind,
+                'amount': amount,
+                'category': 'Drawer',
+                'description': f'Cash {kind}',
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {'success': True})
+
+        self.assertEqual(MoneyTransaction.objects.count(), 2)
+        self.assertEqual(
+            list(MoneyTransaction.objects.order_by('transaction_type').values_list(
+                'transaction_type', 'amount', 'created_by'
+            )),
+            [('in', Decimal('25.00'), cashier_user.pk), ('out', Decimal('5.50'), cashier_user.pk)],
+        )
+
+    def test_pos_cash_transactions_reject_invalid_values_and_non_cashier_employees(self):
+        baker_user = User.objects.create_user(username='baker', password='password')
+        Employee.objects.create(user=baker_user, name='Baker', position='Baker')
+        self.client.force_login(baker_user)
+        self.assertEqual(
+            self.client.post(reverse('pos_cash_transaction'), {
+                'transaction_type': 'in',
+                'amount': '10.00',
+                'description': 'Not allowed',
+            }).status_code,
+            403,
+        )
+
+        cashier_user = User.objects.create_user(username='cashier', password='password')
+        Employee.objects.create(user=cashier_user, name='Cashier', position='Cashier')
+        self.client.force_login(cashier_user)
+        response = self.client.post(reverse('pos_cash_transaction'), {
+            'transaction_type': 'out',
+            'amount': '0',
+            'description': 'Invalid amount',
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(MoneyTransaction.objects.count(), 0)
+
 
 class AdminReportsTests(TestCase):
     def setUp(self):
@@ -516,10 +572,29 @@ class PurchaseInvoiceTests(TestCase):
         self.assertEqual(response.json()['products'][0]['name'], 'Flour Bread')
         self.assertEqual(response.json()['ingredients'][0]['name'], 'Flour')
 
+    def test_purchase_invoice_list_and_creation_have_separate_pages(self):
+        list_response = self.client.get(reverse('purchase_invoice_management'))
+        create_response = self.client.get(reverse('purchase_invoice_create'))
+
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, reverse('purchase_invoice_create'))
+        self.assertNotContains(list_response, 'name="supplier"')
+        self.assertEqual(create_response.status_code, 200)
+        self.assertContains(create_response, 'name="supplier"')
+        self.assertNotContains(create_response, 'آخر الفواتير')
+
+    def test_purchase_invoice_pages_keep_management_permissions(self):
+        employee_user = User.objects.create_user(username='worker', password='password')
+        Employee.objects.create(user=employee_user, name='Worker', position='Baker')
+        self.client.force_login(employee_user)
+
+        self.assertEqual(self.client.get(reverse('purchase_invoice_management')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('purchase_invoice_create')).status_code, 403)
+
     def test_purchase_invoice_updates_assigned_ingredient_stock(self):
         ingredient = Ingredient.objects.create(name='Flour', unit='kg', quantity=5)
         ingredient.suppliers.add(self.supplier)
-        response = self.client.post(reverse('purchase_invoice_management'), {
+        response = self.client.post(reverse('purchase_invoice_create'), {
             'supplier': self.supplier.pk,
             'invoice_date': '2026-11-16',
             'quantity_ingredient_{}'.format(ingredient.pk): '2.5',
@@ -534,7 +609,7 @@ class PurchaseInvoiceTests(TestCase):
         ).exists())
 
     def test_purchase_invoice_creates_lines_and_increases_stock(self):
-        response = self.client.post(reverse('purchase_invoice_management'), {
+        response = self.client.post(reverse('purchase_invoice_create'), {
             'supplier': self.supplier.pk,
             'invoice_number': 'INV-100',
             'invoice_date': '2026-11-16',
@@ -551,9 +626,196 @@ class PurchaseInvoiceTests(TestCase):
         self.assertEqual(invoice.total, Decimal('10.00'))
         self.assertEqual(InventoryLog.objects.get(product=self.product).quantity_change, 4)
 
+    def test_purchase_invoice_uses_entered_unit_price_and_can_record_initial_payment(self):
+        response = self.client.post(reverse('purchase_invoice_create'), {
+            'supplier': self.supplier.pk,
+            'invoice_number': 'INV-PAID',
+            'invoice_date': '2026-11-16',
+            f'quantity_product_{self.product.pk}': '3',
+            f'unit_cost_product_{self.product.pk}': '4.10',
+            'amount': '5.00',
+            'payment_method': 'cash',
+            'payment_date': '2026-11-16',
+        })
+
+        self.assertRedirects(response, reverse('purchase_invoice_management'))
+        invoice = PurchaseInvoice.objects.get(invoice_number='INV-PAID')
+        item = PurchaseInvoiceItem.objects.get(invoice=invoice)
+        payment = Supplierpayment.objects.get(invoice=invoice)
+        self.assertEqual(item.unit_cost, Decimal('4.10'))
+        self.assertEqual(item.total, Decimal('12.30'))
+        self.assertEqual(invoice.total, Decimal('12.30'))
+        self.assertEqual(payment.amount, Decimal('5.00'))
+        self.assertEqual(payment.created_by, self.manager)
+        self.assertEqual(
+            MoneyTransaction.objects.get(description='Supplier payment for invoice INV-PAID').amount,
+            Decimal('5.00'),
+        )
+
+    def test_purchase_invoice_rejects_initial_payment_above_invoice_total(self):
+        response = self.client.post(reverse('purchase_invoice_create'), {
+            'supplier': self.supplier.pk,
+            'invoice_date': '2026-11-16',
+            f'quantity_product_{self.product.pk}': '1',
+            f'unit_cost_product_{self.product.pk}': '2.50',
+            'amount': '2.51',
+            'payment_method': 'cash',
+            'payment_date': '2026-11-16',
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(PurchaseInvoice.objects.exists())
+        self.assertFalse(Supplierpayment.objects.exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 3)
+
+    def test_purchase_invoice_detail_displays_invoice_items(self):
+        invoice = PurchaseInvoice.objects.create(
+            supplier=self.supplier,
+            invoice_number='INV-DETAIL',
+            created_by=self.manager,
+        )
+        PurchaseInvoiceItem.objects.create(
+            invoice=invoice,
+            product=self.product,
+            quantity=2,
+            unit_cost=Decimal('2.50'),
+            total=Decimal('5.00'),
+        )
+
+        response = self.client.get(reverse('purchase_invoice_detail', args=[invoice.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'INV-DETAIL')
+        self.assertContains(response, 'Flour Bread')
+        self.assertContains(response, '5.00')
+
+    def test_purchase_invoice_item_can_be_edited_in_place(self):
+        invoice = PurchaseInvoice.objects.create(
+            supplier=self.supplier,
+            invoice_number='INV-EDIT',
+            total=Decimal('5.00'),
+            created_by=self.manager,
+        )
+        item = PurchaseInvoiceItem.objects.create(
+            invoice=invoice,
+            product=self.product,
+            quantity=2,
+            unit_cost=Decimal('2.50'),
+            total=Decimal('5.00'),
+        )
+        self.product.stock_quantity = 5
+        self.product.save(update_fields=['stock_quantity', 'updated_at'])
+
+        response = self.client.post(
+            reverse('update_purchase_invoice_item', args=[invoice.pk, item.pk]),
+            {'quantity': '3', 'unit_cost': '4.00'},
+        )
+
+        self.assertRedirects(response, reverse('purchase_invoice_detail', args=[invoice.pk]))
+        item.refresh_from_db()
+        invoice.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(item.quantity, Decimal('3'))
+        self.assertEqual(item.total, Decimal('12.00'))
+        self.assertEqual(invoice.total, Decimal('12.00'))
+        self.assertEqual(self.product.stock_quantity, 6)
+
+    def test_purchase_invoice_payment_tracks_balance_and_rejects_overpayment(self):
+        invoice = PurchaseInvoice.objects.create(
+            supplier=self.supplier,
+            invoice_number='INV-PAYMENT',
+            total=Decimal('100.00'),
+            created_by=self.manager,
+        )
+
+        response = self.client.post(
+            reverse('add_purchase_invoice_payment', args=[invoice.pk]),
+            {
+                'amount': '40.00',
+                'payment_method': 'cash',
+                'payment_date': '2026-12-01',
+                'notes': 'First installment',
+            },
+        )
+
+        self.assertRedirects(response, reverse('purchase_invoice_detail', args=[invoice.pk]))
+        payment = Supplierpayment.objects.get(invoice=invoice)
+        self.assertEqual(payment.amount, Decimal('40.00'))
+        self.assertEqual(payment.created_by, self.manager)
+        cash_transaction = MoneyTransaction.objects.get(
+            description='Supplier payment for invoice INV-PAYMENT'
+        )
+        self.assertEqual(cash_transaction.transaction_type, 'out')
+        self.assertEqual(cash_transaction.destination_supplier, self.supplier)
+        self.assertEqual(cash_transaction.amount, Decimal('40.00'))
+        detail_response = self.client.get(reverse('purchase_invoice_detail', args=[invoice.pk]))
+        self.assertEqual(detail_response.context['paid_total'], Decimal('40.00'))
+        self.assertEqual(detail_response.context['balance_due'], Decimal('60.00'))
+
+        response = self.client.post(
+            reverse('add_purchase_invoice_payment', args=[invoice.pk]),
+            {
+                'amount': '60.01',
+                'payment_method': 'cash',
+                'payment_date': '2026-12-02',
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Supplierpayment.objects.filter(invoice=invoice).count(), 1)
+
+    def test_cheque_payment_requires_due_date_and_image_and_does_not_change_cash_register(self):
+        invoice = PurchaseInvoice.objects.create(
+            supplier=self.supplier,
+            invoice_number='INV-CHEQUE',
+            total=Decimal('100.00'),
+            created_by=self.manager,
+        )
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='white').save(image_buffer, format='PNG')
+        cheque_image = SimpleUploadedFile(
+            'cheque.png', image_buffer.getvalue(), content_type='image/png'
+        )
+
+        response = self.client.post(
+            reverse('add_purchase_invoice_payment', args=[invoice.pk]),
+            {
+                'amount': '25.00',
+                'payment_method': 'cheque',
+                'payment_date': '2026-12-01',
+                'due_date': '2027-01-15',
+                'cheque_image': cheque_image,
+            },
+        )
+
+        self.assertRedirects(response, reverse('purchase_invoice_detail', args=[invoice.pk]))
+        payment = Supplierpayment.objects.get(invoice=invoice)
+        self.addCleanup(payment.cheque_image.delete, save=False)
+        self.assertEqual(payment.payment_method, 'cheque')
+        self.assertEqual(payment.due_date.isoformat(), '2027-01-15')
+        self.assertTrue(payment.cheque_image.storage.exists(payment.cheque_image.name))
+        self.assertEqual(MoneyTransaction.objects.count(), 0)
+
+        image_response = self.client.get(
+            reverse('supplier_payment_cheque_image', args=[invoice.pk, payment.pk])
+        )
+        self.assertEqual(image_response.status_code, 200)
+        self.assertEqual(image_response['Content-Type'], 'image/png')
+
+        invalid_response = self.client.post(
+            reverse('add_purchase_invoice_payment', args=[invoice.pk]),
+            {
+                'amount': '10.00',
+                'payment_method': 'cheque',
+                'payment_date': '2026-12-01',
+            },
+        )
+        self.assertEqual(invalid_response.status_code, 400)
+        self.assertEqual(Supplierpayment.objects.filter(invoice=invoice).count(), 1)
+
     def test_purchase_invoice_rejects_product_not_assigned_to_supplier(self):
         other_supplier = Supplier.objects.create(name='Other supplier')
-        response = self.client.post(reverse('purchase_invoice_management'), {
+        response = self.client.post(reverse('purchase_invoice_create'), {
             'supplier': other_supplier.pk,
             'invoice_date': '2026-11-16',
             'quantity_product_{}'.format(self.product.pk): '4',

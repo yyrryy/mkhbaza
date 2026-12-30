@@ -1,23 +1,27 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
 from django.db.models import Q, Sum, F
-from django.http import HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
+from django.http import (
+    FileResponse, HttpResponseBadRequest, HttpResponseForbidden, HttpResponseNotFound, JsonResponse,
+)
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.core.cache import cache
 from django.utils import timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
 import base64
+import mimetypes
 import os
 from PIL import Image
 from io import BytesIO
 from .models import (
     Product, Category, Order, OrderItem, InventoryLog, DailyStock, Employee,
     MoneyTransaction, Supplier, Todo, Ingredient, IngredientLog, PurchaseInvoice,
-    PurchaseInvoiceItem,
+    PurchaseInvoiceItem, Supplierpayment, Operation, OperationIngredient, OperationRun,
 )
 from .voice_order import parse_voice_order
 from datetime import timedelta, datetime
@@ -30,12 +34,22 @@ from .forms import (
     IngredientForm,
     ProductAssignmentForm,
     PurchaseInvoiceForm,
+    PurchaseInvoiceItemForm,
+    SupplierpaymentForm,
     TodoForm,
 )
 
 
 def _can_manage_employees(user):
     return user.is_staff or not Employee.objects.filter(user=user).exists()
+
+
+def _can_record_pos_cash(user):
+    return (
+        _can_manage_employees(user)
+        or Employee.objects.filter(user=user, position='Cashier').exists()
+    )
+
 
 @login_required
 def pos_dashboard(request):
@@ -47,11 +61,21 @@ def pos_dashboard(request):
         cache.set('pos_products', products, 60)  # Cache for 1 minute
     
     categories = Category.objects.filter(is_active=True)
+
+    incoming_form = MoneyTransactionForm(initial={'transaction_type': 'in'})
+    outgoing_form = MoneyTransactionForm(initial={'transaction_type': 'out'})
+    for prefix, form in (('in', incoming_form), ('out', outgoing_form)):
+        for field_name, field in form.fields.items():
+            field.widget.attrs['id'] = f'id_{prefix}_{field_name}'
     
     context = {
         'products': products,
         'categories': categories,
         'page_title': 'POS Dashboard',
+        'can_record_pos_cash': _can_record_pos_cash(request.user),
+        'incoming_form': incoming_form,
+        'outgoing_form': outgoing_form,
+        'active_tab': 'in',
     }
     return render(request, 'pos/pos4.html', context)
     # return render(request, 'pos/dashboard.html', context)
@@ -289,6 +313,12 @@ def admin_dashboard(request):
     low_stock_ingredients = Ingredient.objects.filter(
         quantity__lte=F('low_stock_threshold'),
     ).order_by('quantity', 'name')
+    today = timezone.localdate()
+    cheques_due_soon = Supplierpayment.objects.filter(
+        payment_method='cheque',
+        due_date__gte=today,
+        due_date__lte=today + timedelta(days=2),
+    ).select_related('invoice__supplier').order_by('due_date', 'invoice__supplier__name')
     production_entries = DailyStock.objects.filter(
         date=report_date,
         produced__gt=0,
@@ -329,7 +359,9 @@ def admin_dashboard(request):
         'remaining_comparison_date': report_date - timedelta(days=7),
         'low_stock_products': low_stock_products,
         'low_stock_ingredients': low_stock_ingredients,
+        'cheques_due_soon': cheques_due_soon,
         'low_stock_count': low_stock_products.count() + low_stock_ingredients.count(),
+        'cheques_due_count': cheques_due_soon.count(),
         'recent_transactions': daily_transactions.select_related(
             'created_by', 'destination_employee', 'destination_supplier',
         )[:5],
@@ -405,13 +437,31 @@ def purchase_invoice_management(request):
     if not _can_manage_employees(request.user):
         return HttpResponseForbidden()
 
+    invoices = PurchaseInvoice.objects.select_related('supplier', 'created_by').prefetch_related(
+        'items__product', 'items__ingredient'
+    )[:20]
+    return render(request, 'pos/purchase_invoices.html', {'invoices': invoices})
+
+
+@login_required
+def purchase_invoice_create(request):
+    if not _can_manage_employees(request.user):
+        return HttpResponseForbidden()
+
     form = PurchaseInvoiceForm(
         request.POST or None,
         initial={'invoice_date': timezone.localdate()},
     )
+    payment_requested = bool(request.POST.get('amount', '').strip())
+    payment_form = SupplierpaymentForm(
+        request.POST if payment_requested else None,
+        request.FILES if payment_requested else None,
+        initial={'payment_date': timezone.localdate(), 'payment_method': 'cash'},
+    )
     if request.method == 'POST' and form.is_valid():
         supplier = form.cleaned_data['supplier']
         product_quantities = {}
+        unit_costs = {'product': {}, 'ingredient': {}}
         ingredient_quantities = {}
         for key, value in request.POST.items():
             if not str(value).strip():
@@ -442,6 +492,39 @@ def purchase_invoice_management(request):
         if not product_quantities and not ingredient_quantities and not form.errors:
             form.add_error(None, 'Enter a quantity for at least one product or ingredient.')
 
+        for key, value in request.POST.items():
+            if not str(value).strip():
+                continue
+            if key.startswith('unit_cost_product_'):
+                item_type = 'product'
+                item_id = key.removeprefix('unit_cost_product_')
+            elif key.startswith('unit_cost_ingredient_'):
+                item_type = 'ingredient'
+                item_id = key.removeprefix('unit_cost_ingredient_')
+            else:
+                continue
+            try:
+                unit_cost = Decimal(str(value))
+            except (TypeError, ValueError, InvalidOperation):
+                form.add_error(None, 'Enter valid item costs.')
+                break
+            if not unit_cost.is_finite() or unit_cost > Decimal('99999999.99'):
+                form.add_error(None, 'Enter a valid item cost with no more than two decimals.')
+                break
+            if unit_cost < 0:
+                form.add_error(None, 'Item costs cannot be negative.')
+                break
+            if unit_cost.as_tuple().exponent < -2:
+                form.add_error(None, 'Item costs cannot have more than two decimals.')
+                break
+            if not item_id.isdigit():
+                form.add_error(None, 'Invalid item cost.')
+                break
+            unit_costs[item_type][item_id] = unit_cost
+
+        if payment_requested and not payment_form.is_valid():
+            form.add_error(None, 'Correct the payment details or leave the payment amount blank.')
+
         if not form.errors:
             with transaction.atomic():
                 products = Product.objects.select_for_update().filter(
@@ -460,20 +543,48 @@ def purchase_invoice_management(request):
                 if len(ingredients_by_id) != len(ingredient_quantities):
                     form.add_error(None, 'One or more selected ingredients are not assigned to this supplier.')
                 if form.errors:
-                    return render(request, 'pos/purchase_invoices.html', {
+                    return render(request, 'pos/purchase_invoice_create.html', {
                         'form': form,
-                        'invoices': PurchaseInvoice.objects.select_related(
-                            'supplier', 'created_by'
-                        ).prefetch_related('items')[:20],
+                        'payment_form': payment_form,
                     })
+                total = sum(
+                    (
+                        (
+                            unit_costs['product'].get(product_id, products_by_id[product_id].cost)
+                            * quantity
+                        ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                        for product_id, quantity in product_quantities.items()
+                    ),
+                    Decimal('0.00'),
+                )
+                total += sum(
+                    (
+                        (
+                            unit_costs['ingredient'].get(ingredient_id, Decimal('0.00'))
+                            * quantity
+                        ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                        for ingredient_id, quantity in ingredient_quantities.items()
+                    ),
+                    Decimal('0.00'),
+                )
+                if payment_requested and payment_form.cleaned_data['amount'] > total:
+                    payment_form.add_error(
+                        'amount', 'Payment cannot exceed the invoice total.'
+                    )
+                    return render(request, 'pos/purchase_invoice_create.html', {
+                        'form': form,
+                        'payment_form': payment_form,
+                    }, status=400)
                 invoice = form.save(commit=False)
                 invoice.created_by = request.user
+                invoice.total = total
                 invoice.save()
-                total = Decimal('0.00')
                 for product_id, quantity in product_quantities.items():
                     product = products_by_id[product_id]
-                    unit_cost = product.cost
-                    line_total = unit_cost * quantity
+                    unit_cost = unit_costs['product'].get(product_id, product.cost)
+                    line_total = (unit_cost * quantity).quantize(
+                        Decimal('0.01'), rounding=ROUND_HALF_UP
+                    )
                     PurchaseInvoiceItem.objects.create(
                         invoice=invoice,
                         product=product,
@@ -492,15 +603,20 @@ def purchase_invoice_management(request):
                         reason=f'Purchase invoice {invoice.invoice_number or invoice.pk}',
                         user=request.user,
                     )
-                    total += line_total
                 for ingredient_id, quantity in ingredient_quantities.items():
                     ingredient = ingredients_by_id[ingredient_id]
+                    unit_cost = unit_costs['ingredient'].get(
+                        ingredient_id, Decimal('0.00')
+                    )
+                    line_total = (unit_cost * quantity).quantize(
+                        Decimal('0.01'), rounding=ROUND_HALF_UP
+                    )
                     PurchaseInvoiceItem.objects.create(
                         invoice=invoice,
                         ingredient=ingredient,
                         quantity=quantity,
-                        unit_cost=Decimal('0.00'),
-                        total=Decimal('0.00'),
+                        unit_cost=unit_cost,
+                        total=line_total,
                     )
                     ingredient.quantity += float(quantity)
                     ingredient.save(update_fields=['quantity'])
@@ -509,16 +625,197 @@ def purchase_invoice_management(request):
                         change=float(quantity),
                         user=request.user,
                     )
-                invoice.total = total
-                invoice.save(update_fields=['total'])
+                if payment_requested:
+                    payment = payment_form.save(commit=False)
+                    payment.invoice = invoice
+                    payment.created_by = request.user
+                    payment.save()
+                    if payment.payment_method == 'cash':
+                        MoneyTransaction.objects.create(
+                            transaction_type='out',
+                            amount=payment.amount,
+                            category='Supplier payment',
+                            description=(
+                                f"Supplier payment for invoice "
+                                f"{invoice.invoice_number or invoice.pk}"
+                            ),
+                            destination_supplier=invoice.supplier,
+                            created_by=request.user,
+                        )
             cache.delete('pos_products')
             return redirect('purchase_invoice_management')
 
-    invoices = PurchaseInvoice.objects.select_related('supplier', 'created_by').prefetch_related('items')[:20]
-    return render(request, 'pos/purchase_invoices.html', {
+    return render(request, 'pos/purchase_invoice_create.html', {
         'form': form,
-        'invoices': invoices,
+        'payment_form': payment_form,
     })
+
+
+def _render_purchase_invoice_detail(
+    request, invoice_id, *, item_form=None, edit_item_id=None, payment_form=None, status=200
+):
+    invoice = get_object_or_404(
+        PurchaseInvoice.objects.select_related('supplier', 'created_by').prefetch_related(
+            'items__product', 'items__ingredient', 'payments__created_by'
+        ),
+        pk=invoice_id,
+    )
+    paid_total = invoice.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    return render(request, 'pos/purchase_invoice_detail.html', {
+        'invoice': invoice,
+        'paid_total': paid_total,
+        'balance_due': invoice.total - paid_total,
+        'item_form': item_form,
+        'edit_item_id': edit_item_id,
+        'payment_form': payment_form or SupplierpaymentForm(
+            initial={'payment_date': timezone.localdate(), 'payment_method': 'cash'}
+        ),
+    }, status=status)
+
+
+@login_required
+def purchase_invoice_detail(request, invoice_id):
+    if not _can_manage_employees(request.user):
+        return HttpResponseForbidden()
+
+    return _render_purchase_invoice_detail(request, invoice_id)
+
+
+@login_required
+@require_http_methods(["POST"])
+def update_purchase_invoice_item(request, invoice_id, item_id):
+    if not _can_manage_employees(request.user):
+        return HttpResponseForbidden()
+
+    with transaction.atomic():
+        invoice = get_object_or_404(
+            PurchaseInvoice.objects.select_for_update(), pk=invoice_id
+        )
+        item = get_object_or_404(
+            PurchaseInvoiceItem.objects.select_for_update().select_related(
+                'product', 'ingredient'
+            ),
+            pk=item_id,
+            invoice=invoice,
+        )
+        old_quantity = item.quantity
+        form = PurchaseInvoiceItemForm(request.POST, instance=item)
+        item_form_id = f'invoice-item-form-{item.pk}'
+        for field in form.fields.values():
+            field.widget.attrs['form'] = item_form_id
+        if form.is_valid():
+            updated_item = form.save(commit=False)
+            updated_item.total = (updated_item.quantity * updated_item.unit_cost).quantize(
+                Decimal('0.01')
+            )
+
+            if item.product_id:
+                product = Product.objects.select_for_update().get(pk=item.product_id)
+                quantity_change = updated_item.quantity - old_quantity
+                new_stock = product.stock_quantity + int(quantity_change)
+                if new_stock < 0:
+                    form.add_error('quantity', 'This change would make product stock negative.')
+                else:
+                    updated_item.save()
+                    if quantity_change:
+                        previous_quantity = product.stock_quantity
+                        product.stock_quantity = new_stock
+                        product.save(update_fields=['stock_quantity', 'updated_at'])
+                        InventoryLog.objects.create(
+                            product=product,
+                            quantity_change=int(quantity_change),
+                            previous_quantity=previous_quantity,
+                            new_quantity=new_stock,
+                            reason=f'Purchase invoice {invoice.invoice_number or invoice.pk} edited',
+                            user=request.user,
+                        )
+            else:
+                ingredient = Ingredient.objects.select_for_update().get(pk=item.ingredient_id)
+                quantity_change = updated_item.quantity - old_quantity
+                new_quantity = ingredient.quantity + float(quantity_change)
+                if new_quantity < 0:
+                    form.add_error('quantity', 'This change would make ingredient stock negative.')
+                else:
+                    updated_item.save()
+                    if quantity_change:
+                        ingredient.quantity = new_quantity
+                        ingredient.save(update_fields=['quantity'])
+                        IngredientLog.objects.create(
+                            ingredient=ingredient,
+                            change=float(quantity_change),
+                            user=request.user,
+                        )
+
+            if not form.errors:
+                invoice.total = invoice.items.aggregate(total=Sum('total'))['total'] or Decimal('0.00')
+                invoice.save(update_fields=['total'])
+                cache.delete('pos_products')
+                return redirect('purchase_invoice_detail', invoice_id=invoice.pk)
+
+    return _render_purchase_invoice_detail(
+        request, invoice_id, item_form=form, edit_item_id=item_id, status=400
+    )
+
+
+@login_required
+@require_http_methods(["POST"])
+def add_purchase_invoice_payment(request, invoice_id):
+    if not _can_manage_employees(request.user):
+        return HttpResponseForbidden()
+
+    with transaction.atomic():
+        invoice = get_object_or_404(
+            PurchaseInvoice.objects.select_for_update(), pk=invoice_id
+        )
+        form = SupplierpaymentForm(request.POST, request.FILES)
+        if form.is_valid():
+            paid_total = invoice.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+            balance_due = invoice.total - paid_total
+            if form.cleaned_data['amount'] > balance_due:
+                form.add_error('amount', 'Payment cannot exceed the remaining invoice balance.')
+            else:
+                payment = form.save(commit=False)
+                payment.invoice = invoice
+                payment.created_by = request.user
+                payment.save()
+                if payment.payment_method == 'cash':
+                    MoneyTransaction.objects.create(
+                        transaction_type='out',
+                        amount=payment.amount,
+                        category='Supplier payment',
+                        description=(
+                            f"Supplier payment for invoice "
+                            f"{invoice.invoice_number or invoice.pk}"
+                        ),
+                        destination_supplier=invoice.supplier,
+                        created_by=request.user,
+                    )
+                return redirect('purchase_invoice_detail', invoice_id=invoice.pk)
+
+    return _render_purchase_invoice_detail(
+        request, invoice_id, payment_form=form, status=400
+    )
+
+
+@login_required
+def supplier_payment_cheque_image(request, invoice_id, payment_id):
+    if not _can_manage_employees(request.user):
+        return HttpResponseForbidden()
+
+    payment = get_object_or_404(
+        Supplierpayment.objects.select_related('invoice'),
+        pk=payment_id,
+        invoice_id=invoice_id,
+    )
+    if not payment.cheque_image:
+        return HttpResponseNotFound('This payment has no cheque image.')
+
+    response = FileResponse(
+        payment.cheque_image.open('rb'),
+        content_type=mimetypes.guess_type(payment.cheque_image.name)[0] or 'application/octet-stream',
+    )
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @login_required
@@ -535,13 +832,29 @@ def purchase_invoice_products(request):
     ingredients = Ingredient.objects.filter(
         suppliers__id=supplier_id,
     ).order_by('name')
+    latest_product_costs = {}
+    for product_id, unit_cost in PurchaseInvoiceItem.objects.filter(
+        product__in=products
+    ).order_by('product_id', '-invoice__created_at', '-pk').values_list(
+        'product_id', 'unit_cost'
+    ):
+        latest_product_costs.setdefault(product_id, unit_cost)
+
+    latest_ingredient_costs = {}
+    for ingredient_id, unit_cost in PurchaseInvoiceItem.objects.filter(
+        ingredient__in=ingredients
+    ).order_by('ingredient_id', '-invoice__created_at', '-pk').values_list(
+        'ingredient_id', 'unit_cost'
+    ):
+        latest_ingredient_costs.setdefault(ingredient_id, unit_cost)
+
     return JsonResponse({
         'products': [
             {
                 'id': product.pk,
                 'name': product.name,
                 'unit': product.get_unit_display(),
-                'cost': str(product.cost),
+                'cost': str(latest_product_costs.get(product.pk, product.cost)),
             }
             for product in products
         ],
@@ -550,6 +863,7 @@ def purchase_invoice_products(request):
                 'id': ingredient.pk,
                 'name': ingredient.name,
                 'unit': ingredient.unit,
+                'cost': str(latest_ingredient_costs.get(ingredient.pk, Decimal('0.00'))),
             }
             for ingredient in ingredients
         ],
@@ -598,6 +912,22 @@ def money_register(request):
         'report_date': report_date,
         'active_tab': active_tab,
     })
+
+
+@login_required
+@require_http_methods(["POST"])
+def pos_cash_transaction(request):
+    if not _can_record_pos_cash(request.user):
+        return HttpResponseForbidden()
+
+    form = MoneyTransactionForm(request.POST, require_outgoing_destination=False)
+    if not form.is_valid():
+        return JsonResponse({'errors': form.errors.get_json_data()}, status=400)
+
+    transaction_entry = form.save(commit=False)
+    transaction_entry.created_by = request.user
+    transaction_entry.save()
+    return JsonResponse({'success': True})
 
 
 @login_required
@@ -1018,6 +1348,18 @@ def home(request):
 
 @login_required
 def worker_home(request):
+    return render(request, 'pos/worker_home.html', _worker_home_context(request))
+
+
+def _worker_home_context(
+    request,
+    *,
+    active_tab=None,
+    operation_form_values=None,
+    operation_form_error=None,
+    operation_run_values=None,
+    operation_run_error=None,
+):
     today = timezone.localdate()
     employee = Employee.objects.filter(user=request.user).first()
     todos = Todo.objects.filter(assigned_to=employee).exclude(status='completed') if employee else Todo.objects.none()
@@ -1026,14 +1368,250 @@ def worker_home(request):
     for p in products:
         p.produced_today = produced.get(p.id, 0)
     ingredients = Ingredient.objects.filter(assigned_to=employee) if employee else Ingredient.objects.none()
-    return render(request, 'pos/worker_home.html', {
+    operations = list(Operation.objects.prefetch_related('items__ingredient'))
+    all_ingredients = list(Ingredient.objects.order_by('name'))
+    if operation_form_values is None:
+        edit_operation_id = request.GET.get('edit_operation')
+        if edit_operation_id:
+            operation = get_object_or_404(
+                Operation.objects.prefetch_related('items__ingredient'),
+                pk=edit_operation_id,
+            )
+            operation_form_values = {
+                'operation_id': operation.pk,
+                'name': operation.name,
+                'description': operation.description,
+                'rows': [
+                    {
+                        'ingredient_id': item.ingredient_id,
+                        'quantity': item.quantity,
+                    }
+                    for item in operation.items.all()
+                ],
+            }
+        else:
+            operation_form_values = {
+                'operation_id': '',
+                'name': '',
+                'description': '',
+                'rows': [{'ingredient_id': '', 'quantity': ''}],
+            }
+    if not operation_form_values.get('rows'):
+        operation_form_values['rows'] = [{'ingredient_id': '', 'quantity': ''}]
+    if operation_run_values is None:
+        operation_run_values = {'operation_id': '', 'batch_count': 1}
+    operation_runs_today = (
+        OperationRun.objects.filter(employee=employee, date=today).select_related(
+            'operation', 'created_by'
+        )
+        if employee else OperationRun.objects.none()
+    )
+    return {
         'employee': employee,
         'todos': todos,
         'products': products,
         'ingredients': ingredients,
         'low_ingredients': [i for i in ingredients if i.is_low],
         'status_choices': Todo.STATUS_CHOICES,
-    })
+        'operations': operations,
+        'all_ingredients': all_ingredients,
+        'operation_form_values': operation_form_values,
+        'operation_form_error': operation_form_error,
+        'operation_run_values': operation_run_values,
+        'operation_run_error': operation_run_error,
+        'operation_runs_today': operation_runs_today,
+        'operations_tab_active': active_tab == 'operations' or request.GET.get('tab') == 'operations',
+    }
+
+
+@login_required
+@require_http_methods(["POST"])
+@transaction.atomic
+def save_operation_recipe(request):
+    operation_id = request.POST.get('operation_id', '').strip()
+    name = request.POST.get('name', '').strip()
+    description = request.POST.get('description', '').strip()
+    ingredient_ids = request.POST.getlist('ingredient_id')
+    quantities = request.POST.getlist('ingredient_quantity')
+    form_values = {
+        'operation_id': operation_id,
+        'name': name,
+        'description': description,
+        'rows': [
+            {'ingredient_id': ingredient_id, 'quantity': quantity}
+            for ingredient_id, quantity in zip(ingredient_ids, quantities)
+        ],
+    }
+
+    error = None
+    recipe_items = []
+    if not name:
+        error = 'أدخل اسم العملية.'
+    elif len(name) > 150:
+        error = 'اسم العملية طويل جدًا.'
+    elif len(ingredient_ids) != len(quantities):
+        error = 'أكمل مكونات العملية وكمياتها.'
+    else:
+        seen_ingredients = set()
+        for ingredient_id, raw_quantity in zip(ingredient_ids, quantities):
+            if not ingredient_id and not raw_quantity.strip():
+                continue
+            if not ingredient_id or not raw_quantity.strip():
+                error = 'اختر مكوّنًا وأدخل كميته لكل صف.'
+                break
+            if ingredient_id in seen_ingredients:
+                error = 'لا تكرر المكوّن في العملية نفسها.'
+                break
+            seen_ingredients.add(ingredient_id)
+            try:
+                ingredient_pk = int(ingredient_id)
+                quantity = Decimal(raw_quantity)
+            except (TypeError, ValueError, InvalidOperation):
+                error = 'أدخل كمية صحيحة لكل مكوّن.'
+                break
+            if ingredient_pk <= 0 or not quantity.is_finite() or quantity <= 0:
+                error = 'يجب أن تكون كميات المكونات أكبر من صفر.'
+                break
+            try:
+                rounded_quantity = quantity.quantize(Decimal('0.001'))
+            except InvalidOperation:
+                error = 'أدخل كمية صحيحة لكل مكوّن.'
+                break
+            if quantity > Decimal('999999999.999') or quantity != rounded_quantity:
+                error = 'استخدم كمية لا تتجاوز ثلاث خانات عشرية.'
+                break
+            recipe_items.append((ingredient_pk, quantity))
+        if not error and not recipe_items:
+            error = 'أضف مكوّنًا واحدًا على الأقل للعملية.'
+
+    if not error:
+        ingredient_map = {
+            ingredient.pk: ingredient
+            for ingredient in Ingredient.objects.filter(
+                pk__in=[ingredient_id for ingredient_id, _ in recipe_items]
+            )
+        }
+        if len(ingredient_map) != len(recipe_items):
+            error = 'أحد المكونات المختارة غير موجود.'
+
+    if error:
+        return render(
+            request,
+            'pos/worker_home.html',
+            _worker_home_context(
+                request,
+                active_tab='operations',
+                operation_form_values=form_values,
+                operation_form_error=error,
+            ),
+            status=400,
+        )
+
+    if operation_id:
+        try:
+            operation_pk = int(operation_id)
+        except ValueError:
+            return HttpResponseBadRequest('Invalid operation.')
+        operation = get_object_or_404(Operation.objects.select_for_update(), pk=operation_pk)
+        operation.name = name
+        operation.description = description
+        operation.save(update_fields=['name', 'description', 'updated_at'])
+        operation.items.all().delete()
+    else:
+        operation = Operation.objects.create(
+            name=name,
+            description=description,
+            created_by=request.user,
+        )
+    OperationIngredient.objects.bulk_create([
+        OperationIngredient(
+            operation=operation,
+            ingredient=ingredient_map[ingredient_id],
+            quantity=quantity,
+        )
+        for ingredient_id, quantity in recipe_items
+    ])
+    return redirect(f'{reverse("worker_home")}?tab=operations')
+
+
+@login_required
+@require_http_methods(["POST"])
+@transaction.atomic
+def register_operation_run(request):
+    employee = Employee.objects.filter(user=request.user).first()
+    if not employee:
+        return HttpResponseForbidden()
+
+    operation_id = request.POST.get('operation_id', '').strip()
+    raw_batch_count = request.POST.get('batch_count', '').strip()
+    operation_run_values = {'operation_id': operation_id, 'batch_count': raw_batch_count}
+    try:
+        operation_pk = int(operation_id)
+        batch_count = int(raw_batch_count)
+    except (TypeError, ValueError):
+        operation_run_error = 'اختر عملية وأدخل عدد الدفعات.'
+    else:
+        if operation_pk <= 0 or not 1 <= batch_count <= 2147483647:
+            operation_run_error = 'عدد الدفعات يجب أن يكون رقمًا صحيحًا أكبر من صفر.'
+        else:
+            operation_run_error = None
+
+    if operation_run_error:
+        return render(
+            request,
+            'pos/worker_home.html',
+            _worker_home_context(
+                request,
+                active_tab='operations',
+                operation_run_values=operation_run_values,
+                operation_run_error=operation_run_error,
+            ),
+            status=400,
+        )
+
+    operation = get_object_or_404(Operation.objects.select_for_update(), pk=operation_pk)
+    recipe_items = list(
+        OperationIngredient.objects.filter(operation=operation).order_by('ingredient_id')
+    )
+    if not recipe_items:
+        return render(
+            request,
+            'pos/worker_home.html',
+            _worker_home_context(
+                request,
+                active_tab='operations',
+                operation_run_values=operation_run_values,
+                operation_run_error='لا تحتوي هذه العملية على مكونات.',
+            ),
+            status=400,
+        )
+
+    ingredient_ids = [item.ingredient_id for item in recipe_items]
+    locked_ingredients = {
+        ingredient.pk: ingredient
+        for ingredient in Ingredient.objects.select_for_update().filter(pk__in=ingredient_ids)
+    }
+    if len(locked_ingredients) != len(recipe_items):
+        return HttpResponseBadRequest('An operation ingredient no longer exists.')
+
+    OperationRun.objects.create(
+        operation=operation,
+        employee=employee,
+        batch_count=batch_count,
+        created_by=request.user,
+    )
+    for recipe_item in recipe_items:
+        ingredient = locked_ingredients[recipe_item.ingredient_id]
+        consumed_quantity = float(recipe_item.quantity * batch_count)
+        ingredient.quantity -= consumed_quantity
+        ingredient.save(update_fields=['quantity'])
+        IngredientLog.objects.create(
+            ingredient=ingredient,
+            change=-consumed_quantity,
+            user=request.user,
+        )
+
+    return redirect(f'{reverse("worker_home")}?tab=operations')
 
 
 def _positive_float(value):
@@ -1115,6 +1693,9 @@ def ingredient_management(request):
     ingredients = Ingredient.objects.prefetch_related('assigned_to', 'suppliers')
     for ing in ingredients:
         ing.edit_form = IngredientForm(instance=ing, prefix=f'i{ing.pk}')
+        edit_form_id = f'edit-ingredient-{ing.pk}'
+        for field in ing.edit_form.fields.values():
+            field.widget.attrs['form'] = edit_form_id
     return render(request, 'pos/ingredients.html', {'form': form, 'ingredients': ingredients})
 
 

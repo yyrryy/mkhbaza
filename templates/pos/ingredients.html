@@ -1,66 +1,178 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Ingredients{% endblock %}
+{% block title %}المكونات{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/select2.min.css' %}">
 <style>
-    .ing-container { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+    .ing-container { max-width: 1180px; margin: 0 auto; padding: 24px 16px 40px; }
     .ing-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
-    .ing-panel { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .ing-header h1 { margin: 0; }
+    .ing-panel { background: #fff; border: 1px solid #e9ecef; border-radius: 16px; box-shadow: 0 4px 16px rgba(33, 37, 41, .04); margin-bottom: 24px; overflow: hidden; }
+    .ing-panel-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; }
+    .ing-add-dropdown { margin-bottom: 24px; }
+    .ing-add-dropdown > summary { list-style: none; cursor: pointer; }
+    .ing-add-dropdown > summary::-webkit-details-marker { display: none; }
+    .ing-add-dropdown > summary h2 { display: inline-flex; align-items: center; gap: 8px; }
+    .ing-add-dropdown > summary h2::after { content: "\f107"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: .9rem; transition: transform .2s ease; }
+    .ing-add-dropdown[open] > summary h2::after { transform: rotate(180deg); }
+    .ing-add-dropdown[open] > summary { border-bottom: 1px solid #edf0ef; }
+    .ing-add-dropdown:not([open]) .ing-add-body { display: none; }
+    .ing-panel-header h2 { margin: 0; font-size: 1.1rem; }
+    .ing-add-body { padding: 20px; }
     .ing-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .ing-form label { display: block; font-weight: 600; margin-bottom: 6px; }
-    .supplier-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
+    .ing-form label { display: block; font-weight: 700; margin-bottom: 6px; color: #495057; }
+    .supplier-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 8px; padding: 9px 10px; font: inherit; background: #fff; }
+    select.supplier-input { min-height: 42px; }
     .ing-form .full { grid-column: 1 / -1; }
     .ing-actions { display: flex; gap: 8px; grid-column: 1 / -1; }
-    .ing-actions button { border: 0; border-radius: 6px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .ing-actions button { border: 0; border-radius: 8px; padding: 10px 16px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
     .ing-actions .danger { background: #b02a37; }
     .ing-errors { color: #b02a37; margin: 0 0 12px; }
-    .low { color: #b02a37; font-weight: 600; }
-    @media (max-width: 600px) { .ing-form { grid-template-columns: 1fr; } }
+    .ing-toolbar { display: flex; align-items: center; gap: 10px; }
+    .ing-count { color: #6c757d; font-size: .875rem; }
+    .ing-search { width: 220px; border: 1px solid #ced4da; border-radius: 8px; padding: 9px 12px; font: inherit; }
+    .ing-table-wrap { overflow-x: auto; }
+    .ing-table { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0; }
+    .ing-table th { background: #f8faf9; color: #495057; font-size: .78rem; font-weight: 800; text-align: right; padding: 12px 10px; border-bottom: 1px solid #e9ecef; white-space: nowrap; }
+    .ing-table td { vertical-align: middle; padding: 10px; border-bottom: 1px solid #edf0ef; }
+    .ing-table tbody tr:last-child td { border-bottom: 0; }
+    .ing-table tbody tr:hover { background: #fcfdfc; }
+    .ing-table input.supplier-input { min-width: 110px; }
+    .ing-table select.supplier-input { min-width: 150px; min-height: 72px; font-size: .82rem; }
+    .ing-table .select2-container { min-width: 150px; width: 100% !important; direction: rtl; }
+    .ing-table .select2-container--default .select2-selection--multiple { min-height: 42px; border: 1px solid #ced4da; border-radius: 8px; }
+    .ing-table .select2-container--default .select2-selection--multiple .select2-selection__choice { margin: 5px 3px; background: #e8f4ed; border: 0; color: #2d6a4f; }
+    .ing-table .select2-container--default .select2-selection--multiple .select2-selection__choice__remove { color: #2d6a4f; margin-left: 4px; }
+    .ing-add-dropdown .select2-container { width: 100% !important; direction: rtl; }
+    .ing-add-dropdown .select2-container--default .select2-selection--multiple { border: 1px solid #ced4da; border-radius: 8px; min-height: 42px; }
+    .ingredient-name { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+    .stock-status { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 8px; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+    .stock-status.low { background: #fdebec; color: #b02a37; }
+    .stock-status.ok { background: #e8f4ed; color: #2d6a4f; }
+    .table-actions { display: flex; gap: 6px; }
+    .table-actions button { width: 38px; height: 38px; border: 0; border-radius: 8px; display: inline-grid; place-items: center; cursor: pointer; }
+    .table-save { background: #2d6a4f; color: #fff; }
+    .table-delete { background: #fdebec; color: #b02a37; }
+    .empty-row { text-align: center !important; color: #6c757d; padding: 28px !important; }
+    @media (max-width: 700px) {
+        .ing-header { align-items: stretch; flex-direction: column; }
+        .ing-panel-header { align-items: stretch; flex-direction: column; }
+        .ing-toolbar { justify-content: space-between; }
+        .ing-search { width: min(220px, 70%); }
+        .ing-form { grid-template-columns: 1fr; }
+        .ing-form .full { grid-column: auto; }
+        .ing-actions { grid-column: auto; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="ing-container">
     <header class="ing-header">
-        <h1><i class="fas fa-carrot"></i> Ingredients</h1>
-        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Admin dashboard</a>
+        <h1><i class="fas fa-carrot"></i> المكونات</h1>
+        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> لوحة تحكم الإدارة</a>
     </header>
 
-    <section class="ing-panel">
-        <h2>Add ingredient</h2>
-        {% if form.errors %}<div class="ing-errors" role="alert">{{ form.errors }}</div>{% endif %}
-        <form method="post" class="ing-form">
-            {% csrf_token %}
-            <div><label>Name</label>{{ form.name }}</div>
-            <div><label>Unit</label>{{ form.unit }}</div>
-            <div><label>Quantity in stock</label>{{ form.quantity }}</div>
-            <div><label>Low-stock threshold</label>{{ form.low_stock_threshold }}</div>
-            <div class="full"><label>Assign to employees</label>{{ form.assigned_to }}</div>
-            <div class="full"><label>Assign to suppliers</label>{{ form.suppliers }}</div>
-            <div class="ing-actions"><button type="submit"><i class="fas fa-plus"></i> Add</button></div>
-        </form>
-    </section>
+    <details class="ing-panel ing-add-dropdown"{% if form.errors %} open{% endif %}>
+        <summary class="ing-panel-header"><h2>إضافة مكوّن</h2></summary>
+        <div class="ing-add-body">
+            {% if form.errors %}<div class="ing-errors" role="alert">{{ form.errors }}</div>{% endif %}
+            <form method="post" class="ing-form">
+                {% csrf_token %}
+                <div><label for="{{ form.name.id_for_label }}">الاسم</label>{{ form.name }}</div>
+                <div><label for="{{ form.unit.id_for_label }}">الوحدة</label>{{ form.unit }}</div>
+                <div><label for="{{ form.quantity.id_for_label }}">الكمية في المخزون</label>{{ form.quantity }}</div>
+                <div><label for="{{ form.low_stock_threshold.id_for_label }}">حدّ انخفاض المخزون</label>{{ form.low_stock_threshold }}</div>
+                <div class="full"><label for="{{ form.assigned_to.id_for_label }}">الموظفون المعيّنون</label>{{ form.assigned_to }}</div>
+                <div class="full"><label for="{{ form.suppliers.id_for_label }}">المورّدون المعيّنون</label>{{ form.suppliers }}</div>
+                <div class="ing-actions"><button type="submit"><i class="fas fa-plus"></i> إضافة</button></div>
+            </form>
+        </div>
+    </details>
 
     {% for ing in ingredients %}
-    <section class="ing-panel">
-        <h2>{{ ing.name }} {% if ing.is_low %}<span class="low">(LOW)</span>{% endif %}</h2>
-        <form method="post" action="{% url 'update_ingredient' ing.pk %}" class="ing-form">
-            {% csrf_token %}
-            <div><label>Name</label>{{ ing.edit_form.name }}</div>
-            <div><label>Unit</label>{{ ing.edit_form.unit }}</div>
-            <div><label>Quantity in stock</label>{{ ing.edit_form.quantity }}</div>
-            <div><label>Low-stock threshold</label>{{ ing.edit_form.low_stock_threshold }}</div>
-            <div class="full"><label>Assign to employees</label>{{ ing.edit_form.assigned_to }}</div>
-            <div class="full"><label>Assign to suppliers</label>{{ ing.edit_form.suppliers }}</div>
-            <div class="ing-actions">
-                <button type="submit">Save</button>
-                <button type="submit" name="delete" value="1" class="danger" onclick="return confirm('Delete this ingredient?')">Delete</button>
-            </div>
-        </form>
-    </section>
-    {% empty %}
-    <p>No ingredients yet.</p>
+    <form id="edit-ingredient-{{ ing.pk }}" method="post" action="{% url 'update_ingredient' ing.pk %}">
+        {% csrf_token %}
+    </form>
     {% endfor %}
+
+    <section class="ing-panel">
+        <div class="ing-panel-header">
+            <h2>قائمة المكونات</h2>
+            <div class="ing-toolbar">
+                <span class="ing-count">{{ ingredients|length }} مكون</span>
+                <input type="search" class="ing-search" id="ingredient-search" placeholder="ابحث عن مكوّن..." aria-label="ابحث عن مكوّن">
+            </div>
+        </div>
+        <div class="ing-table-wrap">
+            <table class="ing-table">
+                <thead>
+                    <tr>
+                        <th>المكوّن</th>
+                        <th>الوحدة</th>
+                        <th>الكمية</th>
+                        <th>حد الانخفاض</th>
+                        <th>الموظفون</th>
+                        <th>المورّدون</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ing in ingredients %}
+                    <tr data-ingredient-name="{{ ing.name }}">
+                        <td>
+                            <span class="ingredient-name"><i class="fas fa-box-open" aria-hidden="true"></i>{{ ing.edit_form.name }}</span>
+                        </td>
+                        <td>{{ ing.edit_form.unit }}</td>
+                        <td>{{ ing.edit_form.quantity }}</td>
+                        <td>{{ ing.edit_form.low_stock_threshold }}</td>
+                        <td>{{ ing.edit_form.assigned_to }}</td>
+                        <td>{{ ing.edit_form.suppliers }}</td>
+                        <td>
+                            {% if ing.is_low %}
+                            <span class="stock-status low">مخزون منخفض</span>
+                            {% else %}
+                            <span class="stock-status ok">متوفر</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <button type="submit" form="edit-ingredient-{{ ing.pk }}" class="table-save" title="حفظ" aria-label="حفظ {{ ing.name }}"><i class="fas fa-save"></i></button>
+                                <button type="submit" form="edit-ingredient-{{ ing.pk }}" name="delete" value="1" class="table-delete" title="حذف" aria-label="حذف {{ ing.name }}" onclick="return confirm('هل تريد حذف هذا المكوّن؟')"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="empty-row">لا توجد مكونات بعد.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
+
+<script>
+    document.getElementById('ingredient-search')?.addEventListener('input', function () {
+        const query = this.value.trim().toLowerCase();
+        document.querySelectorAll('[data-ingredient-name]').forEach(function (row) {
+            row.hidden = !row.dataset.ingredientName.toLowerCase().includes(query);
+        });
+    });
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<script src="{% static 'js/select2.min.js' %}"></script>
+<script>
+    jQuery(function () {
+        jQuery('.ing-table select.supplier-input, .ing-add-dropdown select.supplier-input').select2({
+            width: '100%',
+            dir: 'rtl'
+        });
+    });
+</script>
 {% endblock %}

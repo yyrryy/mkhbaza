@@ -1,6 +1,9 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
-from .models import Employee, Ingredient, MoneyTransaction, Order, Product, PurchaseInvoice, Supplier, Todo
+from .models import (
+    Employee, Ingredient, MoneyTransaction, Order, Product, PurchaseInvoice,
+    PurchaseInvoiceItem, Supplier, Supplierpayment, Todo,
+)
 
 class OrderForm(forms.ModelForm):
     class Meta:
@@ -110,6 +113,72 @@ class PurchaseInvoiceForm(forms.ModelForm):
         }
 
 
+class PurchaseInvoiceItemForm(forms.ModelForm):
+    class Meta:
+        model = PurchaseInvoiceItem
+        fields = ['quantity', 'unit_cost']
+        widgets = {
+            'quantity': forms.NumberInput(attrs={
+                'class': 'invoice-item-input', 'min': '0.001', 'step': '0.001',
+            }),
+            'unit_cost': forms.NumberInput(attrs={
+                'class': 'invoice-item-input', 'min': '0', 'step': '0.01',
+            }),
+        }
+
+    def clean_quantity(self):
+        quantity = self.cleaned_data['quantity']
+        if quantity <= 0:
+            raise forms.ValidationError('Quantity must be greater than zero.')
+        if self.instance.product_id and quantity != quantity.to_integral_value():
+            raise forms.ValidationError('Product quantity must be a whole number.')
+        return quantity
+
+    def clean_unit_cost(self):
+        unit_cost = self.cleaned_data['unit_cost']
+        if unit_cost < 0:
+            raise forms.ValidationError('Unit cost cannot be negative.')
+        return unit_cost
+
+
+class SupplierpaymentForm(forms.ModelForm):
+    class Meta:
+        model = Supplierpayment
+        fields = [
+            'amount', 'payment_method', 'payment_date', 'due_date', 'cheque_image', 'notes',
+        ]
+        widgets = {
+            'amount': forms.NumberInput(attrs={
+                'class': 'invoice-item-input', 'min': '0.01', 'step': '0.01',
+            }),
+            'payment_method': forms.Select(attrs={'class': 'invoice-item-input'}),
+            'payment_date': forms.DateInput(attrs={
+                'class': 'invoice-item-input', 'type': 'date',
+            }),
+            'due_date': forms.DateInput(attrs={
+                'class': 'invoice-item-input', 'type': 'date',
+            }),
+            'cheque_image': forms.ClearableFileInput(attrs={
+                'class': 'invoice-item-input', 'accept': 'image/*',
+            }),
+            'notes': forms.TextInput(attrs={
+                'class': 'invoice-item-input', 'maxlength': '255',
+            }),
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get('payment_method') == 'cheque':
+            if not cleaned_data.get('due_date'):
+                self.add_error('due_date', 'Enter the cheque due date.')
+            if not cleaned_data.get('cheque_image'):
+                self.add_error('cheque_image', 'Attach an image of the cheque.')
+        else:
+            cleaned_data['due_date'] = None
+            cleaned_data['cheque_image'] = None
+        return cleaned_data
+
+
 class MoneyTransactionForm(forms.ModelForm):
     class Meta:
         model = MoneyTransaction
@@ -130,7 +199,8 @@ class MoneyTransactionForm(forms.ModelForm):
             }),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, require_outgoing_destination=True, **kwargs):
+        self.require_outgoing_destination = require_outgoing_destination
         super().__init__(*args, **kwargs)
         self.fields['destination_employee'].queryset = Employee.objects.order_by('name')
         self.fields['destination_employee'].label_from_instance = lambda employee: employee.name
@@ -141,7 +211,9 @@ class MoneyTransactionForm(forms.ModelForm):
         if cleaned_data.get('transaction_type') == 'out':
             employee = cleaned_data.get('destination_employee')
             supplier = cleaned_data.get('destination_supplier')
-            if bool(employee) == bool(supplier):
+            if bool(employee) == bool(supplier) and (
+                self.require_outgoing_destination or employee or supplier
+            ):
                 message = 'Select either an employee or a supplier, but not both.'
                 self.add_error('destination_employee', message)
                 self.add_error('destination_supplier', message)

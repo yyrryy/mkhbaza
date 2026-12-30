@@ -1,0 +1,294 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Purchase Invoice{% endblock %}
+
+{% block extra_css %}
+<style>
+    .invoice-page { max-width: 1160px; margin: 0 auto; padding: 28px 16px 48px; }
+    .invoice-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+    .invoice-title { display: flex; align-items: center; gap: 14px; }
+    .invoice-title-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #e8f4ed; color: #2d6a4f; font-size: 1.3rem; }
+    .invoice-title h1 { margin: 0; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .invoice-title p { margin: 3px 0 0; color: #6c757d; }
+    .invoice-panel { overflow: hidden; background: #fff; border: 1px solid #e9ecef; border-radius: 16px; box-shadow: 0 4px 18px rgba(33, 37, 41, .045); }
+    .invoice-panel-heading { padding: 18px 22px; border-bottom: 1px solid #edf0ef; }
+    .invoice-panel-heading h2 { margin: 0; font-size: 1.15rem; }
+    .invoice-panel-heading p { margin: 4px 0 0; color: #6c757d; font-size: .88rem; }
+    .invoice-step { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 8px; border-radius: 50%; background: #e8f4ed; color: #2d6a4f; font-size: .82rem; font-weight: 800; vertical-align: middle; }
+    .invoice-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 22px; }
+    .invoice-form label { display: block; font-weight: 700; margin-bottom: 7px; color: #495057; }
+    .invoice-input { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #ced4da; border-radius: 9px; padding: 10px 12px; font: inherit; background: #fff; }
+    .invoice-input:focus, .quantity-input:focus { outline: none; border-color: #2d6a4f; box-shadow: 0 0 0 3px rgba(45, 106, 79, .12); }
+    .invoice-form .full-width, .invoice-form button, .products-panel { grid-column: 1 / -1; }
+    .invoice-form textarea.invoice-input { resize: vertical; }
+    .invoice-errors { padding: 12px 14px; border: 1px solid #f1c2c7; border-radius: 10px; background: #fdebec; color: #842029; }
+    .invoice-errors-wrap { padding: 18px 22px 0; }
+    .payment-panel { grid-column: 1 / -1; padding: 16px; border: 1px solid #e9ecef; border-radius: 12px; background: #fafbfa; }
+    .payment-panel h2 { margin: 0 0 5px; font-size: 1.1rem; }
+    .payment-panel p { margin: 0 0 14px; color: #6c757d; font-size: .88rem; }
+    .invoice-live-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .invoice-live-field { min-width: 0; padding: 13px; border-radius: 10px; background: #fff; border: 1px solid #e9ecef; }
+    .invoice-live-field span { display: block; color: #6c757d; font-size: .82rem; margin-bottom: 5px; }
+    .invoice-live-field strong { color: #2d6a4f; font-size: 1.05rem; }
+    .invoice-line-total { color: #2d6a4f; font-weight: 700; white-space: nowrap; }
+    .payment-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .payment-fields label { display: block; font-weight: 700; margin-bottom: 7px; color: #495057; }
+    .payment-fields .wide { grid-column: 1 / -1; }
+    .payment-fields input, .payment-fields select { box-sizing: border-box; width: 100%; min-height: 42px; border: 1px solid #ced4da; border-radius: 8px; padding: 9px 10px; font: inherit; background: #fff; }
+    .field-error { color: #842029; font-size: .85rem; }
+    .products-panel { display: none; padding-top: 4px; }
+    .products-panel.visible { display: block; }
+    .items-heading { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 1rem; }
+    .items-heading::before { content: ""; width: 4px; height: 20px; border-radius: 4px; background: #d4a373; }
+    .items-empty { padding: 16px; border: 1px dashed #ced4da; border-radius: 10px; color: #6c757d; background: #fafbfa; }
+    .items-group { margin-top: 16px; }
+    .items-group h4 { margin: 0 0 8px; color: #495057; font-size: .9rem; }
+    .item-table-wrap { overflow-x: auto; border: 1px solid #e9ecef; border-radius: 10px; }
+    .item-table { width: 100%; min-width: 700px; border-collapse: collapse; }
+    .item-table th, .item-table td { padding: 12px 14px; border-bottom: 1px solid #edf0ef; }
+    .item-table th { background: #f8faf9; color: #495057; font-size: .78rem; font-weight: 800; text-align: right; white-space: nowrap; }
+    .item-table tbody tr:last-child td { border-bottom: 0; }
+    .item-table td:nth-last-child(2) { width: 130px; }
+    .item-table td:nth-last-child(3) { width: 130px; }
+    .quantity-input { width: 100%; min-height: 40px; box-sizing: border-box; border: 1px solid #ced4da; border-radius: 8px; padding: 8px 10px; font: inherit; }
+    .item-unit { color: #6c757d; font-size: .85rem; }
+    .invoice-submit { justify-self: start; border: 0; border-radius: 9px; padding: 12px 20px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 4px 10px rgba(45, 106, 79, .18); }
+    .invoice-submit:hover { background: #24563f; }
+    @media (max-width: 650px) {
+        .invoice-page { padding-top: 20px; }
+        .invoice-header { align-items: stretch; flex-direction: column; }
+        .invoice-title-icon { flex: 0 0 46px; width: 46px; height: 46px; }
+        .invoice-form { grid-template-columns: 1fr; padding: 16px; gap: 14px; }
+        .invoice-form .full-width, .invoice-form button, .products-panel, .payment-panel { grid-column: auto; }
+        .payment-fields { grid-template-columns: 1fr; }
+        .payment-fields .wide { grid-column: auto; }
+        .invoice-live-summary { grid-template-columns: 1fr; gap: 8px; }
+        .invoice-submit { width: 100%; }
+        .item-table th, .item-table td { padding: 10px 8px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="invoice-page">
+    <header class="invoice-header">
+        <div class="invoice-title">
+            <span class="invoice-title-icon"><i class="fas fa-file-invoice-dollar"></i></span>
+            <div>
+                <h1>إنشاء فاتورة مشتريات</h1>
+                <p>سجّل مشتريات المورد وحدّث المخزون.</p>
+            </div>
+        </div>
+        <a href="{% url 'purchase_invoice_management' %}" class="btn btn-secondary"><i class="fas fa-arrow-right"></i> العودة إلى الفواتير</a>
+    </header>
+
+    <section class="invoice-panel">
+        <div class="invoice-panel-heading">
+            <h2><span class="invoice-step">١</span>تفاصيل الفاتورة</h2>
+            <p>اختر المورد لإظهار الأصناف المعيّنة له.</p>
+        </div>
+        {% if form.errors %}
+        <div class="invoice-errors-wrap"><div class="invoice-errors" role="alert">{{ form.errors }}</div></div>
+        {% endif %}
+        <form method="post" class="invoice-form" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div>
+                <label for="{{ form.supplier.id_for_label }}">المورّد</label>
+                {{ form.supplier }}
+            </div>
+            <div>
+                <label for="{{ form.invoice_number.id_for_label }}">رقم الفاتورة</label>
+                {{ form.invoice_number }}
+            </div>
+            <div>
+                <label for="{{ form.invoice_date.id_for_label }}">تاريخ الفاتورة</label>
+                {{ form.invoice_date }}
+            </div>
+            <div class="full-width">
+                <label for="{{ form.notes.id_for_label }}">ملاحظات</label>
+                {{ form.notes }}
+            </div>
+            <div id="products-panel" class="products-panel">
+                <h3 class="items-heading"><span class="invoice-step">٢</span>الأصناف المستلمة</h3>
+                <p id="products-empty" class="items-empty">اختر مورّدًا لعرض المنتجات والمكونات المعيّنة له.</p>
+                <div id="ingredients-list"></div>
+                <div id="products-list"></div>
+                <div class="invoice-live-field">
+                    <span>إجمالي الفاتورة</span>
+                    <strong id="invoice-total-live">$0.00</strong>
+                </div>
+            </div>
+            <section class="payment-panel">
+                <h2>الدفعات</h2>
+                <p>اختياري — اترك المبلغ فارغًا إذا لم تُدفع الفاتورة عند إنشائها.</p>
+                {% if payment_form.errors %}
+                <div class="invoice-errors" role="alert">{{ payment_form.errors }}</div>
+                {% endif %}
+                <div class="invoice-live-summary" aria-live="polite">
+                    <div class="invoice-live-field"><span>إجمالي الفاتورة</span><strong id="payment-invoice-total">$0.00</strong></div>
+                    <div class="invoice-live-field"><span>المدفوع عند الإنشاء</span><strong id="payment-paid-total">$0.00</strong></div>
+                    <div class="invoice-live-field"><span>المتبقي</span><strong id="payment-balance-due">$0.00</strong></div>
+                </div>
+                <div class="payment-fields invoice-detail-payment-form">
+                    <div>
+                        <label for="{{ payment_form.amount.id_for_label }}">المبلغ المدفوع</label>
+                        {{ payment_form.amount }}
+                        {% for error in payment_form.amount.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div>
+                        <label for="{{ payment_form.payment_method.id_for_label }}">طريقة الدفع</label>
+                        {{ payment_form.payment_method }}
+                    </div>
+                    <div>
+                        <label for="{{ payment_form.payment_date.id_for_label }}">تاريخ الدفع</label>
+                        {{ payment_form.payment_date }}
+                    </div>
+                    <div class="cheque-fields">
+                        <label for="{{ payment_form.due_date.id_for_label }}">تاريخ استحقاق الشيك</label>
+                        {{ payment_form.due_date }}
+                        {% for error in payment_form.due_date.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="cheque-fields">
+                        <label for="{{ payment_form.cheque_image.id_for_label }}">صورة الشيك</label>
+                        {{ payment_form.cheque_image }}
+                        {% for error in payment_form.cheque_image.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                    </div>
+                    <div class="wide">
+                        <label for="{{ payment_form.notes.id_for_label }}">ملاحظات الدفع</label>
+                        {{ payment_form.notes }}
+                    </div>
+                </div>
+            </section>
+            <button type="submit" class="invoice-submit"><i class="fas fa-save"></i> حفظ الفاتورة وتحديث المخزون</button>
+        </form>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const supplierSelect = document.getElementById('id_supplier');
+    const productsPanel = document.getElementById('products-panel');
+    const productsList = document.getElementById('products-list');
+    const ingredientsList = document.getElementById('ingredients-list');
+    const productsEmpty = document.getElementById('products-empty');
+
+    supplierSelect.addEventListener('change', async function () {
+        productsList.innerHTML = '';
+        ingredientsList.innerHTML = '';
+        updateInvoiceTotals();
+        productsEmpty.textContent = 'جارٍ تحميل الأصناف المعيّنة...';
+        productsEmpty.style.display = 'block';
+        productsPanel.classList.add('visible');
+        if (!this.value) {
+            productsEmpty.textContent = 'اختر مورّدًا لعرض المنتجات والمكونات المعيّنة له.';
+            return;
+        }
+        const response = await fetch(`{% url 'purchase_invoice_products' %}?supplier_id=${encodeURIComponent(this.value)}`);
+        if (!response.ok) {
+            productsEmpty.textContent = 'تعذّر تحميل الأصناف. يُرجى المحاولة مجددًا.';
+            return;
+        }
+        const data = await response.json();
+        productsEmpty.style.display = data.products.length || data.ingredients.length ? 'none' : 'block';
+        function renderItems(target, title, items, kind) {
+            if (!items.length) return;
+            const group = document.createElement('div');
+            group.className = 'items-group';
+            const heading = document.createElement('h4');
+            heading.textContent = title;
+            const tableWrap = document.createElement('div');
+            tableWrap.className = 'item-table-wrap';
+            const table = document.createElement('table');
+            table.className = 'item-table';
+            table.innerHTML = '<thead><tr><th>الصنف</th><th>الوحدة</th><th>تكلفة الوحدة</th><th>الكمية المستلمة</th><th>الإجمالي</th></tr></thead>';
+            const body = document.createElement('tbody');
+            items.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = 'invoice-item-row';
+                const nameCell = document.createElement('td');
+                const name = document.createElement('strong');
+                name.textContent = item.name;
+                nameCell.appendChild(name);
+                const detailCell = document.createElement('td');
+                detailCell.className = 'item-unit';
+                detailCell.textContent = item.unit;
+                const costCell = document.createElement('td');
+                const cost = document.createElement('input');
+                cost.className = 'quantity-input line-cost';
+                cost.type = 'number';
+                cost.min = '0';
+                cost.step = '0.01';
+                cost.name = `unit_cost_${kind}_${item.id}`;
+                cost.value = item.cost || '0.00';
+                cost.setAttribute('aria-label', `تكلفة الوحدة ${item.name}`);
+                costCell.appendChild(cost);
+                const quantityCell = document.createElement('td');
+                const quantity = document.createElement('input');
+                quantity.className = 'quantity-input line-quantity';
+                quantity.type = 'number';
+                quantity.min = '0';
+                quantity.step = kind === 'product' ? '1' : 'any';
+                quantity.name = `quantity_${kind}_${item.id}`;
+                quantity.placeholder = '0';
+                quantity.setAttribute('aria-label', `كمية ${item.name}`);
+                quantityCell.appendChild(quantity);
+                const totalCell = document.createElement('td');
+                totalCell.className = 'invoice-line-total';
+                totalCell.textContent = '$0.00';
+                row.append(nameCell, detailCell, costCell, quantityCell, totalCell);
+                cost.addEventListener('input', updateInvoiceTotals);
+                quantity.addEventListener('input', updateInvoiceTotals);
+                body.appendChild(row);
+            });
+            table.appendChild(body);
+            tableWrap.appendChild(table);
+            group.append(heading, tableWrap);
+            target.appendChild(group);
+        }
+
+        renderItems(ingredientsList, 'المكونات', data.ingredients, 'ingredient');
+        renderItems(productsList, 'المنتجات', data.products, 'product');
+        updateInvoiceTotals();
+    });
+
+    const paymentMethod = document.getElementById('id_payment_method');
+    const paymentAmount = document.getElementById('id_amount');
+    const chequeFields = document.querySelectorAll('.cheque-fields');
+    const formatCurrency = amount => `$${amount.toFixed(2)}`;
+
+    function updateInvoiceTotals() {
+        let total = 0;
+        document.querySelectorAll('.invoice-item-row').forEach(row => {
+            const unitCost = Number.parseFloat(row.querySelector('.line-cost').value) || 0;
+            const quantity = Number.parseFloat(row.querySelector('.line-quantity').value) || 0;
+            const lineTotal = Math.round((unitCost * quantity + Number.EPSILON) * 100) / 100;
+            row.querySelector('.invoice-line-total').textContent = formatCurrency(lineTotal);
+            total += lineTotal;
+        });
+        total = Math.round((total + Number.EPSILON) * 100) / 100;
+        const paid = Number.parseFloat(paymentAmount.value) || 0;
+        document.getElementById('invoice-total-live').textContent = formatCurrency(total);
+        document.getElementById('payment-invoice-total').textContent = formatCurrency(total);
+        document.getElementById('payment-paid-total').textContent = formatCurrency(paid);
+        document.getElementById('payment-balance-due').textContent = formatCurrency(total - paid);
+    }
+
+    function updatePaymentFields() {
+        const showCheque = paymentMethod.value === 'cheque' && paymentAmount.value.trim() !== '';
+        chequeFields.forEach(field => field.style.display = showCheque ? 'block' : 'none');
+        document.getElementById('id_due_date').required = showCheque;
+        document.getElementById('id_cheque_image').required = showCheque;
+    }
+    paymentMethod.addEventListener('change', updatePaymentFields);
+    paymentAmount.addEventListener('input', () => {
+        updatePaymentFields();
+        updateInvoiceTotals();
+    });
+    updatePaymentFields();
+    updateInvoiceTotals();
+    if (supplierSelect.value) {
+        supplierSelect.dispatchEvent(new Event('change'));
+    }
+</script>
+{% endblock %}
