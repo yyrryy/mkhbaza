@@ -243,9 +243,9 @@
                 <input id="report-date" type="date" name="date" value="{{ report_date|date:'Y-m-d' }}" onchange="this.form.submit()">
             </form>
         </div>
-        <a href="{% url 'pos_dashboard' %}" class="btn btn-secondary">
+        <!-- <a href="{% url 'pos_dashboard' %}" class="btn btn-secondary">
             <i class="fas fa-cash-register"></i> فتح نقطة البيع
-        </a>
+        </a> -->
     </header>
 
     <section class="report-cards" aria-label="ملخص حركة النقد">
@@ -261,12 +261,12 @@
             <strong class="amount">${{ money_out|floatformat:2 }}</strong>
             <span class="hint">المشتريات والمصروفات المسجلة</span>
         </article>
-        <article class="report-card balance">
+        <!-- <article class="report-card balance">
             <i class="fas fa-wallet"></i>
             <span class="label">صافي النقد</span>
             <strong class="amount">${{ balance|floatformat:2 }}</strong>
             <span class="hint">النقد المستلم بعد خصم المصروفات</span>
-        </article>
+        </article> -->
         <article class="report-card revenue">
             <i class="fas fa-bread-slice"></i>
             <span class="label">المبيعات المتوقعة</span>
@@ -333,6 +333,9 @@
 
         <section class="report-section">
             <h2><i class="fas fa-money-bill-transfer"></i> حركات النقد اليوم</h2>
+            <p class="item-meta" style="margin-top:-8px;margin-bottom:12px;">
+                إجمالي المصروفات: <strong class="transaction-amount out">{{ money_out|floatformat:2 }} Dh</strong>
+            </p>
             <div class="transaction-list">
                 {% for entry in recent_transactions %}
                 <div class="transaction-item">
@@ -348,16 +351,16 @@
                         <div class="item-meta">{{ entry.created_at|date:"d/m/Y H:i" }}</div>
                     </div>
                     <span class="transaction-amount {{ entry.transaction_type }}">
-                        {% if entry.transaction_type == 'out' %}-{% else %}+{% endif %}${{ entry.amount|floatformat:2 }}
+                        {% if entry.transaction_type == 'out' %}-{% else %}+{% endif %}{{ entry.amount|floatformat:2 }} Dh
                     </span>
                 </div>
                 {% empty %}
                 <p class="empty-state">لا توجد حركات مسجلة حتى الآن.</p>
                 {% endfor %}
             </div>
-            <a href="{% url 'money_register' %}" class="btn btn-info" style="margin-top:16px;">
+            <!-- <a href="{% url 'money_register' %}" class="btn btn-info" style="margin-top:16px;">
                 <i class="fas fa-cash-register"></i> عرض سجل النقد
-            </a>
+            </a> -->
         </section>
     </div>
 

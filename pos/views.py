@@ -81,7 +81,7 @@ def pos_dashboard(request):
     else:
         todo_form = TodoForm()
 
-    active_pos_tab = request.GET.get('tab', 'products')
+    active_pos_tab = request.GET.get('tab', 'cash-out')
     if active_pos_tab in ('cash-in', 'cash-out') and not can_record_pos_cash:
         active_pos_tab = 'products'
     elif active_pos_tab == 'tasks' and not can_manage_todos:
