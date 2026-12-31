@@ -226,7 +226,7 @@
         align-items: center;
         gap: 11px;
         padding: 13px;
-        cursor: default;
+        cursor: pointer;
         color: #25324b;
     }
     .pos-todo-icon {
@@ -247,6 +247,7 @@
     .pos-todo-body { padding: 16px 14px; }
     .pos-todo-form-heading { margin: 0 0 4px; color: #25324b; font-size: 1.05rem; }
     .pos-todo-form-intro { margin: 0 0 16px; color: #7b8493; font-size: .85rem; }
+    .pos-todo-list-section { margin-top: 12px; }
     .pos-todo-form { display: grid; gap: 14px; }
     .pos-todo-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .pos-todo-money-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -334,22 +335,16 @@
 {% block content %}
 <div class="pos-container">
     <div class="pos-dashboard-tabs" role="tablist" aria-label="أقسام لوحة نقاط البيع">
-        <button id="pos-tab-products" class="pos-dashboard-tab {% if active_pos_tab == 'products' %}active{% endif %}"
-                type="button" role="tab" data-pos-tab="products"
-                aria-controls="pos-products-categories pos-products-content"
-                aria-selected="{% if active_pos_tab == 'products' %}true{% else %}false{% endif %}">
-            <i class="fas fa-th-large"></i> المنتجات
-        </button>
         {% if can_record_pos_cash %}
-        <button id="pos-tab-cash-in" class="pos-dashboard-tab {% if active_pos_tab == 'cash-in' %}active{% endif %}"
-                type="button" role="tab" data-pos-tab="cash-in" aria-controls="pos-panel-cash-in"
-                aria-selected="{% if active_pos_tab == 'cash-in' %}true{% else %}false{% endif %}">
-            <i class="fas fa-arrow-down"></i> إيداع نقدي
-        </button>
         <button id="pos-tab-cash-out" class="pos-dashboard-tab {% if active_pos_tab == 'cash-out' %}active{% endif %}"
                 type="button" role="tab" data-pos-tab="cash-out" aria-controls="pos-panel-cash-out"
                 aria-selected="{% if active_pos_tab == 'cash-out' %}true{% else %}false{% endif %}">
             <i class="fas fa-arrow-up"></i> المصاريف
+        </button>
+        <button id="pos-tab-cash-in" class="pos-dashboard-tab {% if active_pos_tab == 'cash-in' %}active{% endif %}"
+                type="button" role="tab" data-pos-tab="cash-in" aria-controls="pos-panel-cash-in"
+                aria-selected="{% if active_pos_tab == 'cash-in' %}true{% else %}false{% endif %}">
+            <i class="fas fa-arrow-down"></i> إيداع نقدي
         </button>
         {% endif %}
         {% if can_manage_todos %}
@@ -359,6 +354,13 @@
             <i class="fas fa-tasks"></i> الطلبيات
         </button>
         {% endif %}
+        <button id="pos-tab-products" class="pos-dashboard-tab {% if active_pos_tab == 'products' %}active{% endif %}"
+                type="button" role="tab" data-pos-tab="products"
+                aria-controls="pos-products-categories pos-products-content"
+                aria-selected="{% if active_pos_tab == 'products' %}true{% else %}false{% endif %}">
+            <i class="fas fa-th-large"></i> المنتجات
+        </button>
+
     </div>
 
     <section id="pos-products-categories" class="pos-dashboard-panel pos-dashboard-panel-products"
@@ -440,11 +442,11 @@
         <section class="cash-out-today" aria-labelledby="cash-out-today-title">
             <header class="cash-out-today-header">
                 <div>
-                    <h2 id="cash-out-today-title">مصروفات اليوم</h2>
-                    <small>{{ cash_outs_today|length }} حركة</small>
+                    <h2 id="cash-out-today-title">مصاريف اليوم</h2>
+                    <small>{{ cash_outs_today|length }}</small>
                 </div>
                 <div class="cash-out-today-total">
-                    <span>الإجمالي</span>
+                    <h2>المجموع</h2>
                     <strong>{{ cash_out_total_today|floatformat:2 }} DH</strong>
                 </div>
             </header>
@@ -452,15 +454,15 @@
                 {% for transaction in cash_outs_today %}
                 <article class="cash-out-today-item">
                     <div>
-                        <strong>{{ transaction.description }}</strong>
-                        <small>
+                        <small>{{ transaction.description }}</small>
+                        <strong>
                             {% if transaction.category %}{{ transaction.category }} · {% endif %}
                             {% if transaction.destination_employee %}{{ transaction.destination_employee.name }} · {% endif %}
                             {% if transaction.destination_supplier %}{{ transaction.destination_supplier.name }} · {% endif %}
                             {{ transaction.created_at|date:"H:i" }}
-                        </small>
+                        </strong>
                     </div>
-                    <span class="cash-out-today-item-amount">{{ transaction.amount|floatformat:2 }} DH</span>
+                    <div class="cash-out-today-item-amount">{{ transaction.amount|floatformat:2 }} DH</div>
                 </article>
                 {% empty %}
                 <p class="cash-out-today-empty">لا توجد مصروفات مسجلة اليوم.</p>
@@ -475,8 +477,11 @@
     <section id="pos-panel-tasks" class="pos-dashboard-panel" role="tabpanel"
              aria-labelledby="pos-tab-tasks" data-pos-panel="tasks"
              {% if active_pos_tab != 'tasks' %}hidden{% endif %}>
-    <div class="pos-todo-section">
-
+    <details class="pos-todo-section" {% if todo_form.errors %}open{% endif %}>
+        <summary class="pos-todo-summary">
+            <span class="pos-todo-icon"><i class="fas fa-plus"></i></span>
+            <span class="pos-todo-copy"><strong>إنشاء طلبية جديدة</strong><small>إضافة مهمة وتعيينها إلى موظف</small></span>
+        </summary>
         <div class="pos-todo-body">
             {% if todo_form.errors %}
             <div class="pos-todo-errors" role="alert">{{ todo_form.errors }}</div>
@@ -484,7 +489,6 @@
             {% if not has_todo_employees %}
             <p>أضف ملفات الموظفين قبل تعيين المهام.</p>
             {% else %}
-            <h2 class="pos-todo-form-heading">إنشاء طلبية جديدة</h2>
             <p class="pos-todo-form-intro">اكتب تفاصيل الطلبية ثم اختر الموظف المسؤول عنها.</p>
             <form method="post" action="{% url 'pos_dashboard' %}?tab=tasks" class="pos-todo-form">
                 {% csrf_token %}
@@ -525,7 +529,12 @@
                 <button class="btn btn-success" type="submit"><i class="fas fa-plus"></i> إنشاء المهمة</button>
             </form>
             {% endif %}
+        </div>
+    </details>
 
+    <section class="pos-todo-section pos-todo-list-section">
+        <div class="pos-todo-body">
+            <h2 class="pos-todo-form-heading">الطلبيات الحالية</h2>
             <div class="pos-todo-list">
                 {% for todo in pos_todos|slice:":8" %}
                 <article class="pos-todo-item">
@@ -557,7 +566,7 @@
                 {% endfor %}
             </div>
         </div>
-    </div>
+    </section>
     </section>
     {% endif %}
 
