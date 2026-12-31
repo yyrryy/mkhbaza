@@ -11,6 +11,8 @@ SECRET_KEY = 'django-insecure-your-secret-key-here'
 
 ALLOWED_HOSTS = ['*']
 
+
+CSRF_TRUSTED_ORIGINS = ['https://mkhbaza.adachisystem.com']
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
