@@ -61,7 +61,7 @@ WSGI_APPLICATION = 'bakery_pos.wsgi.application'
 
 # Database - Use PostgreSQL for production, SQLite for dev
 usesqlite = os.getenv('HOME')=='/home/aaliali' or os.getenv('DEBUG')=='True'
-DEBUG = usesqlite
+DEBUG = True#usesqlite
 if usesqlite:
     DATABASES = {
         'default': {
