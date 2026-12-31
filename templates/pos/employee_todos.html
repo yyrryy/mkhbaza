@@ -9,8 +9,10 @@
     .todo-panel { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
     .todo-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .todo-form .full-width { grid-column: 1 / -1; }
+    .todo-money-grid { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .todo-form label { display: block; font-weight: 600; margin-bottom: 6px; }
     .todo-input { box-sizing: border-box; width: 100%; border: 1px solid #ced4da; border-radius: 6px; padding: 10px; font: inherit; }
+    .todo-money-grid input[readonly] { background: #f0f3f8; color: #536176; font-weight: 700; }
     .todo-form button, .todo-status-form button { border: 0; border-radius: 6px; padding: 9px 14px; background: #2d6a4f; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
     .todo-errors { color: #b02a37; margin: 0 0 12px; }
     .todo-list { display: grid; gap: 12px; }
@@ -18,12 +20,19 @@
     .todo-item h2 { font-size: 1.05rem; margin: 0 0 6px; }
     .todo-item p { margin: 4px 0; color: #495057; }
     .todo-meta { font-size: .875rem; color: #6c757d; }
+    .todo-money-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .todo-money-card { display: grid; align-content: center; gap: 5px; min-height: 64px; border: 1px solid #e8edf4; border-radius: 12px; padding: 9px; background: #f8fafd; text-align: center; }
+    .todo-money-card small { color: #687386; font-size: .73rem; }
+    .todo-money-card strong { color: #25324b; font-size: .9rem; }
+    .todo-money-card-advance { border-color: #dcefe5; background: #f1faf5; }
+    .todo-money-card-remaining { border-color: #f3e7d2; background: #fffaf1; }
     .todo-status-form { display: flex; align-items: center; gap: 8px; }
     .todo-status-form select { max-width: 150px; }
     .todo-empty { background: #fff; border: 1px dashed #ced4da; border-radius: 10px; padding: 24px; text-align: center; color: #6c757d; }
     @media (max-width: 600px) {
         .todo-form { grid-template-columns: 1fr; }
         .todo-form .full-width { grid-column: auto; }
+        .todo-money-grid { grid-column: auto; grid-template-columns: 1fr; }
         .todo-item { align-items: stretch; flex-direction: column; }
         .todo-status-form { flex-wrap: wrap; }
     }
@@ -61,6 +70,20 @@
                 <label for="{{ form.due_date.id_for_label }}">تاريخ الاستحقاق</label>
                 {{ form.due_date }}
             </div>
+            <div class="todo-money-grid">
+                <div>
+                    <label for="{{ form.price.id_for_label }}">السعر (DH)</label>
+                    {{ form.price }}
+                </div>
+                <div>
+                    <label for="{{ form.advance.id_for_label }}">التسبيق (DH)</label>
+                    {{ form.advance }}
+                </div>
+                <div>
+                    <label for="todo-remaining">الباقي (DH)</label>
+                    <input class="todo-input" id="todo-remaining" type="number" step="0.01" value="0.00" readonly>
+                </div>
+            </div>
             <div class="full-width">
                 <button type="submit"><i class="fas fa-plus"></i> إنشاء المهمة</button>
             </div>
@@ -80,17 +103,24 @@
                     {% if todo.due_date %}تستحق في {{ todo.due_date|date:"d/m/Y" }} · {% endif %}
                     أُنشئت في {{ todo.created_at|date:"d/m/Y" }}
                 </p>
+                <div class="todo-money-cards">
+                    <span class="todo-money-card"><small>السعر</small><strong>{{ todo.price|floatformat:2 }} DH</strong></span>
+                    <span class="todo-money-card todo-money-card-advance"><small>التسبيق</small><strong>{{ todo.advance|floatformat:2 }} DH</strong></span>
+                    <span class="todo-money-card todo-money-card-remaining"><small>الباقي</small><strong>{{ todo.remaining_amount|floatformat:2 }} DH</strong></span>
+                </div>
             </div>
-            <form method="post" action="{% url 'update_todo_status' todo.id %}" class="todo-status-form">
-                {% csrf_token %}
-                <label class="sr-only" for="todo-status-{{ todo.id }}">حالة المهمة: {{ todo.title }}</label>
-                <select id="todo-status-{{ todo.id }}" class="todo-input" name="status">
-                    {% for value, label in status_choices %}
-                    <option value="{{ value }}" {% if todo.status == value %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit">تحديث</button>
-            </form>
+            {% if not is_cashier %}
+                <form method="post" action="{% url 'update_todo_status' todo.id %}" class="todo-status-form">
+                    {% csrf_token %}
+                    <label class="sr-only" for="todo-status-{{ todo.id }}">حالة المهمة: {{ todo.title }}</label>
+                    <select id="todo-status-{{ todo.id }}" class="todo-input" name="status">
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if todo.status == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit">تحديث</button>
+                </form>
+            {% endif %}
         </article>
         {% empty %}
         <div class="todo-empty">
@@ -99,4 +129,21 @@
         {% endfor %}
     </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.querySelectorAll('.todo-form').forEach(form => {
+        const price = form.querySelector('[name="price"]');
+        const advance = form.querySelector('[name="advance"]');
+        const remaining = form.querySelector('#todo-remaining');
+        if (!price || !advance || !remaining) return;
+        const updateRemaining = () => {
+            remaining.value = Math.max(0, (Number(price.value) || 0) - (Number(advance.value) || 0)).toFixed(2);
+        };
+        price.addEventListener('input', updateRemaining);
+        advance.addEventListener('input', updateRemaining);
+        updateRemaining();
+    });
+</script>
 {% endblock %}

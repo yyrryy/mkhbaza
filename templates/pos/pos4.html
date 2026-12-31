@@ -68,27 +68,20 @@
         background: #fff;
         box-shadow: 0 4px 14px rgba(37, 50, 75, .06);
     }
-    .cash-dropdown[open] { box-shadow: 0 8px 22px rgba(37, 50, 75, .1); }
     .cash-dropdown-summary {
         display: flex;
         align-items: center;
         gap: 11px;
         padding: 13px;
         color: #25324b;
-        cursor: pointer;
-        list-style: none;
+        cursor: default;
     }
-    .cash-dropdown-summary::-webkit-details-marker { display: none; }
-    .cash-dropdown-summary::marker { content: ''; }
     .cash-dropdown-copy { display: grid; flex: 1; gap: 3px; }
     .cash-dropdown-copy strong { font-size: .92rem; }
     .cash-dropdown-copy small { color: #7b8493; font-size: .75rem; }
     .cash-dropdown-in .cash-action-icon { background: #e8f7ef; color: #16835d; }
     .cash-dropdown-out .cash-action-icon { background: #fff0ed; color: #c04a4a; }
-    .cash-dropdown-in[open] .cash-dropdown-summary { border-bottom: 1px solid #edf0f4; }
-    .cash-dropdown-out[open] .cash-dropdown-summary { border-bottom: 1px solid #edf0f4; }
-    .cash-dropdown-chevron { color: #8a94a5; transition: transform .15s ease; }
-    .cash-dropdown[open] .cash-dropdown-chevron { transform: rotate(180deg); }
+    .cash-dropdown-summary { border-bottom: 1px solid #edf0f4; }
     .cash-dropdown-form { padding: 16px 14px 4px; }
     .cash-action-icon {
         display: grid;
@@ -155,11 +148,187 @@
     .cash-destination-help { margin: -7px 0 12px; color: #7b8493; font-size: .78rem; }
     .cash-transaction-error { color: #b42318; }
     .cash-dropdown-form .btn { width: 100%; justify-content: center; }
+    .pos-dashboard-tabs {
+        display: flex;
+        gap: 7px;
+        width: min(100%, 620px);
+        margin: 0 auto 16px;
+        padding: 6px;
+        overflow-x: auto;
+        border: 1px solid #e6eaf0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(37, 50, 75, .06);
+    }
+    .pos-dashboard-tab {
+        flex: 1 0 auto;
+        min-height: 42px;
+        border: 0;
+        border-radius: 10px;
+        padding: 9px 14px;
+        background: transparent;
+        color: #687386;
+        font: inherit;
+        font-size: .88rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .pos-dashboard-tab:hover { background: #f3f6fa; color: #25324b; }
+    .pos-dashboard-tab.active { background: #2d6a4f; color: #fff; }
+    .pos-dashboard-panel[hidden] { display: none !important; }
+    .pos-dashboard-panel { margin-bottom: 16px; }
+    .pos-dashboard-panel-products { margin-bottom: 0; }
+    .pos-todo-section {
+        border: 1px solid #e6eaf0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(37, 50, 75, .06);
+        overflow: hidden;
+    }
+    .pos-todo-summary {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 13px;
+        cursor: default;
+        color: #25324b;
+    }
+    .pos-todo-icon {
+        display: grid;
+        flex: 0 0 40px;
+        width: 40px;
+        height: 40px;
+        place-items: center;
+        border-radius: 12px;
+        background: #eef3ff;
+        color: #2867a7;
+        font-size: 1rem;
+    }
+    .pos-todo-copy { display: grid; flex: 1; gap: 3px; }
+    .pos-todo-copy strong { font-size: .92rem; }
+    .pos-todo-copy small { color: #7b8493; font-size: .75rem; }
+    .pos-todo-summary { border-bottom: 1px solid #edf0f4; }
+    .pos-todo-body { padding: 16px 14px; }
+    .pos-todo-form-heading { margin: 0 0 4px; color: #25324b; font-size: 1.05rem; }
+    .pos-todo-form-intro { margin: 0 0 16px; color: #7b8493; font-size: .85rem; }
+    .pos-todo-form { display: grid; gap: 14px; }
+    .pos-todo-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .pos-todo-money-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pos-todo-field { min-width: 0; }
+    .pos-todo-field-full { grid-column: 1 / -1; }
+    .pos-todo-field label { display: block; margin: 0 0 6px; color: #46536a; font-size: .84rem; font-weight: 700; }
+    .pos-todo-form input,
+    .pos-todo-form select,
+    .pos-todo-form textarea {
+        box-sizing: border-box;
+        width: 100%;
+        border: 1px solid #dfe5ed;
+        border-radius: 10px;
+        padding: 11px 12px;
+        background: #fbfcfe;
+        color: #25324b;
+        font: inherit;
+        transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .pos-todo-form input:focus,
+    .pos-todo-form select:focus,
+    .pos-todo-form textarea:focus {
+        border-color: #6b95d1;
+        outline: 0;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(40, 103, 167, .1);
+    }
+    .pos-todo-form textarea { min-height: 80px; resize: vertical; }
+    .pos-todo-form input[readonly] { background: #f0f3f8; color: #536176; font-weight: 700; }
+    .pos-todo-errors {
+        margin-bottom: 14px;
+        border: 1px solid #f3c7c4;
+        border-radius: 10px;
+        padding: 10px 12px;
+        background: #fff5f4;
+        color: #b42318;
+        font-size: .86rem;
+    }
+    .pos-todo-form .btn { min-height: 44px; justify-content: center; border-radius: 10px; font-weight: 700; }
+    .pos-todo-list { display: grid; gap: 8px; margin-top: 14px; }
+    .pos-todo-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 10px;
+        border: 1px solid #edf0f4;
+        border-radius: 10px;
+        padding: 10px;
+    }
+    .pos-todo-item strong { display: block; margin-bottom: 3px; }
+    .pos-todo-item small { color: #7b8493; }
+    .pos-todo-money-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+    }
+    .pos-todo-money-card {
+        display: grid;
+        align-content: center;
+        gap: 5px;
+        min-height: 64px;
+        border: 1px solid #e8edf4;
+        border-radius: 12px;
+        padding: 9px;
+        background: #f8fafd;
+        text-align: center;
+    }
+    .pos-todo-money-card small { color: #687386; font-size: .73rem; }
+    .pos-todo-money-card strong { color: #25324b; font-size: .9rem; }
+    .pos-todo-money-card-advance { border-color: #dcefe5; background: #f1faf5; }
+    .pos-todo-money-card-remaining { border-color: #f3e7d2; background: #fffaf1; }
+    .pos-todo-status { display: flex; gap: 6px; align-items: center; }
+    .pos-todo-status select { max-width: 125px; padding: 8px; }
+    .pos-todo-status button { border: 0; border-radius: 8px; padding: 8px 10px; background: #2d6a4f; color: #fff; cursor: pointer; }
+    @media (max-width: 600px) {
+        .pos-todo-form-grid { grid-template-columns: 1fr; }
+        .pos-todo-money-grid { grid-template-columns: 1fr; }
+        .pos-todo-field-full { grid-column: auto; }
+        .pos-todo-item { grid-template-columns: 1fr; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="pos-container">
+    <div class="pos-dashboard-tabs" role="tablist" aria-label="أقسام لوحة نقاط البيع">
+        <button id="pos-tab-products" class="pos-dashboard-tab {% if active_pos_tab == 'products' %}active{% endif %}"
+                type="button" role="tab" data-pos-tab="products"
+                aria-controls="pos-products-categories pos-products-content"
+                aria-selected="{% if active_pos_tab == 'products' %}true{% else %}false{% endif %}">
+            <i class="fas fa-th-large"></i> المنتجات
+        </button>
+        {% if can_record_pos_cash %}
+        <button id="pos-tab-cash-in" class="pos-dashboard-tab {% if active_pos_tab == 'cash-in' %}active{% endif %}"
+                type="button" role="tab" data-pos-tab="cash-in" aria-controls="pos-panel-cash-in"
+                aria-selected="{% if active_pos_tab == 'cash-in' %}true{% else %}false{% endif %}">
+            <i class="fas fa-arrow-down"></i> إيداع نقدي
+        </button>
+        <button id="pos-tab-cash-out" class="pos-dashboard-tab {% if active_pos_tab == 'cash-out' %}active{% endif %}"
+                type="button" role="tab" data-pos-tab="cash-out" aria-controls="pos-panel-cash-out"
+                aria-selected="{% if active_pos_tab == 'cash-out' %}true{% else %}false{% endif %}">
+            <i class="fas fa-arrow-up"></i> المصاريف
+        </button>
+        {% endif %}
+        {% if can_manage_todos %}
+        <button id="pos-tab-tasks" class="pos-dashboard-tab {% if active_pos_tab == 'tasks' %}active{% endif %}"
+                type="button" role="tab" data-pos-tab="tasks" aria-controls="pos-panel-tasks"
+                aria-selected="{% if active_pos_tab == 'tasks' %}true{% else %}false{% endif %}">
+            <i class="fas fa-tasks"></i> الطلبيات
+        </button>
+        {% endif %}
+    </div>
+
+    <section id="pos-products-categories" class="pos-dashboard-panel pos-dashboard-panel-products"
+             role="tabpanel" aria-labelledby="pos-tab-products" data-pos-panel="products"
+             {% if active_pos_tab != 'products' %}hidden{% endif %}>
     <!-- Product Categories -->
     <div class="categories-bar">
         <button class="category-btn active" data-category="all">
@@ -171,14 +340,18 @@
         </button>
         {% endfor %}
     </div>
+    </section>
+
     {% if can_record_pos_cash %}
-    <div class="cash-actions" aria-label="حركات الصندوق">
-        <details class="cash-dropdown cash-dropdown-in">
-            <summary class="cash-dropdown-summary">
+    <section id="pos-panel-cash-in" class="pos-dashboard-panel" role="tabpanel"
+             aria-labelledby="pos-tab-cash-in" data-pos-panel="cash-in"
+             {% if active_pos_tab != 'cash-in' %}hidden{% endif %}>
+    <div class="cash-actions" aria-label="إيداع نقدي">
+        <div class="cash-dropdown cash-dropdown-in">
+            <div class="cash-dropdown-summary">
                 <span class="cash-action-icon"><i class="fas fa-arrow-down"></i></span>
                 <span class="cash-dropdown-copy"><strong>إيداع نقدي</strong><small>تسجيل مبلغ داخل الصندوق</small></span>
-                <i class="fas fa-chevron-down cash-dropdown-chevron"></i>
-            </summary>
+            </div>
             <form class="cash-dropdown-form" onsubmit="submitCashTransaction(event)">
                 <input name="transaction_type" type="hidden" value="in">
                 <label class="cash-field-label" for="cash-in-amount">المبلغ</label>
@@ -195,13 +368,18 @@
                 <p class="cash-transaction-error" role="alert"></p>
                 <button class="btn btn-success" type="submit">حفظ الإيداع</button>
             </form>
-        </details>
-        <details class="cash-dropdown cash-dropdown-out">
-            <summary class="cash-dropdown-summary">
+        </div>
+    </div>
+    </section>
+    <section id="pos-panel-cash-out" class="pos-dashboard-panel" role="tabpanel"
+             aria-labelledby="pos-tab-cash-out" data-pos-panel="cash-out"
+             {% if active_pos_tab != 'cash-out' %}hidden{% endif %}>
+    <div class="cash-actions" aria-label="صرف نقدي">
+        <div class="cash-dropdown cash-dropdown-out">
+            <div class="cash-dropdown-summary">
                 <span class="cash-action-icon"><i class="fas fa-arrow-up"></i></span>
-                <span class="cash-dropdown-copy"><strong>صرف نقدي</strong><small>تسجيل مبلغ خارج الصندوق</small></span>
-                <i class="fas fa-chevron-down cash-dropdown-chevron"></i>
-            </summary>
+                <span class="cash-dropdown-copy"><strong> المصاريف</strong><small>تسجيل مبلغ خارج الصندوق</small></span>
+            </div>
             <form class="cash-dropdown-form" onsubmit="submitCashTransaction(event)">
                 <input name="transaction_type" type="hidden" value="out">
                 <label class="cash-field-label" for="cash-out-amount">المبلغ</label>
@@ -223,13 +401,107 @@
                 <p class="cash-transaction-error" role="alert"></p>
                 <button class="btn btn-success" type="submit">حفظ المصروف</button>
             </form>
-        </details>
+        </div>
     </div>
+    </section>
     {% endif %}
 
+    {% if can_manage_todos %}
+    <section id="pos-panel-tasks" class="pos-dashboard-panel" role="tabpanel"
+             aria-labelledby="pos-tab-tasks" data-pos-panel="tasks"
+             {% if active_pos_tab != 'tasks' %}hidden{% endif %}>
+    <div class="pos-todo-section">
+
+        <div class="pos-todo-body">
+            {% if todo_form.errors %}
+            <div class="pos-todo-errors" role="alert">{{ todo_form.errors }}</div>
+            {% endif %}
+            {% if not has_todo_employees %}
+            <p>أضف ملفات الموظفين قبل تعيين المهام.</p>
+            {% else %}
+            <h2 class="pos-todo-form-heading">إنشاء طلبية جديدة</h2>
+            <p class="pos-todo-form-intro">اكتب تفاصيل الطلبية ثم اختر الموظف المسؤول عنها.</p>
+            <form method="post" action="{% url 'pos_dashboard' %}?tab=tasks" class="pos-todo-form">
+                {% csrf_token %}
+                <div class="pos-todo-form-grid">
+                    <div class="pos-todo-field">
+                        <label for="{{ todo_form.title.id_for_label }}">اسم المهمة</label>
+                        {{ todo_form.title }}
+                    </div>
+                    <div class="pos-todo-field">
+                        <label for="{{ todo_form.assigned_to.id_for_label }}">تعيين إلى</label>
+                        {{ todo_form.assigned_to }}
+                    </div>
+                    <div class="pos-todo-field">
+                        <label for="{{ todo_form.due_date.id_for_label }}">تاريخ الاستحقاق <span>(اختياري)</span></label>
+                        {{ todo_form.due_date }}
+                    </div>
+                </div>
+                <div class="pos-todo-form-grid pos-todo-money-grid">
+                    <div class="pos-todo-field">
+                        <label for="{{ todo_form.price.id_for_label }}">السعر (DH)</label>
+                        {{ todo_form.price }}
+                    </div>
+                    <div class="pos-todo-field">
+                        <label for="{{ todo_form.advance.id_for_label }}">التسبيق (DH)</label>
+                        {{ todo_form.advance }}
+                    </div>
+                    <div class="pos-todo-field">
+                        <label for="pos-todo-remaining">الباقي (DH)</label>
+                        <input id="pos-todo-remaining" type="number" step="0.01" value="0.00" readonly>
+                    </div>
+                </div>
+                <div class="pos-todo-form-grid">
+                    <div class="pos-todo-field pos-todo-field-full">
+                        <label for="{{ todo_form.description.id_for_label }}">التفاصيل <span>(اختياري)</span></label>
+                        {{ todo_form.description }}
+                    </div>
+                </div>
+                <button class="btn btn-success" type="submit"><i class="fas fa-plus"></i> إنشاء المهمة</button>
+            </form>
+            {% endif %}
+
+            <div class="pos-todo-list">
+                {% for todo in pos_todos|slice:":8" %}
+                <article class="pos-todo-item">
+                    <div>
+                        <strong>{{ todo.title }}</strong>
+                        <small>{{ todo.assigned_to.name }}{% if todo.due_date %} · تستحق في {{ todo.due_date|date:"d/m/Y" }}{% endif %}</small>
+                        <div class="pos-todo-money-cards">
+                            <span class="pos-todo-money-card"><small>السعر</small><strong>{{ todo.price|floatformat:2 }} DH</strong></span>
+                            <span class="pos-todo-money-card pos-todo-money-card-advance"><small>التسبيق</small><strong>{{ todo.advance|floatformat:2 }} DH</strong></span>
+                            <span class="pos-todo-money-card pos-todo-money-card-remaining"><small>الباقي</small><strong>{{ todo.remaining_amount|floatformat:2 }} DH</strong></span>
+                        </div>
+                    </div>
+                    {% if not is_cashier %}
+                    <form method="post" action="{% url 'update_todo_status' todo.id %}?tab=tasks" class="pos-todo-status">
+                        {% csrf_token %}
+                        <input type="hidden" name="from_pos" value="1">
+                        <label class="sr-only" for="pos-todo-status-{{ todo.id }}">حالة المهمة: {{ todo.title }}</label>
+                        <select id="pos-todo-status-{{ todo.id }}" class="todo-input" name="status">
+                            {% for value, label in todo_status_choices %}
+                            <option value="{{ value }}" {% if todo.status == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit">تحديث</button>
+                    </form>
+                    {% endif %}
+                </article>
+                {% empty %}
+                <p>لا توجد مهام بعد.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    </section>
+    {% endif %}
+
+    <section id="pos-products-content" class="pos-dashboard-panel pos-dashboard-panel-products"
+             role="tabpanel" aria-labelledby="pos-tab-products" data-pos-panel="products"
+             {% if active_pos_tab != 'products' %}hidden{% endif %}>
     <!-- Search Bar -->
     <div class="search-bar">
-        <input type="text" id="product-search" placeholder="ابحث عن المنتجات..." autofocus>
+        <input type="text" id="product-search" placeholder="ابحث عن المنتجات..." {% if active_pos_tab == 'products' %}autofocus{% endif %}>
         <i class="fas fa-search"></i>
     </div>
     <!-- <button class="voice-order-btn" type="button" onclick="openVoiceOrder()">
@@ -321,6 +593,7 @@
             </div>
         </div>
     </div>
+    </section>
 </div>
 
 <!-- Voice Order Modal -->
@@ -1006,7 +1279,6 @@
                 throw new Error(errors.join(' ') || data.error || 'تعذّر حفظ الحركة النقدية.');
             }
             form.reset();
-            form.closest('.cash-dropdown').open = false;
             showToast('تم تسجيل الحركة النقدية', 'success');
         })
         .catch(error => {
@@ -1798,5 +2070,35 @@
         }
     `;
     document.head.appendChild(style);
+
+    document.querySelectorAll('[data-pos-tab]').forEach(button => {
+        button.addEventListener('click', () => {
+            const tab = button.dataset.posTab;
+            document.querySelectorAll('[data-pos-tab]').forEach(tabButton => {
+                const isActive = tabButton === button;
+                tabButton.classList.toggle('active', isActive);
+                tabButton.setAttribute('aria-selected', String(isActive));
+            });
+            document.querySelectorAll('[data-pos-panel]').forEach(panel => {
+                panel.hidden = panel.dataset.posPanel !== tab;
+            });
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', tab);
+            window.history.replaceState(null, '', url);
+        });
+    });
+
+    document.querySelectorAll('.pos-todo-form').forEach(form => {
+        const price = form.querySelector('[name="price"]');
+        const advance = form.querySelector('[name="advance"]');
+        const remaining = form.querySelector('#pos-todo-remaining');
+        if (!price || !advance || !remaining) return;
+        const updateRemaining = () => {
+            remaining.value = Math.max(0, (Number(price.value) || 0) - (Number(advance.value) || 0)).toFixed(2);
+        };
+        price.addEventListener('input', updateRemaining);
+        advance.addEventListener('input', updateRemaining);
+        updateRemaining();
+    });
 </script>
 {% endblock %}

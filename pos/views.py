@@ -51,9 +51,46 @@ def _can_record_pos_cash(user):
     )
 
 
+def _can_manage_todos(user):
+    return (
+        _can_manage_employees(user)
+        or Employee.objects.filter(user=user, position='Cashier').exists()
+    )
+
+
+def _is_cashier(user):
+    return Employee.objects.filter(user=user, position='Cashier').exists()
+
+
 @login_required
 def pos_dashboard(request):
     """Main POS interface - Optimized for mobile"""
+    can_manage_todos = _can_manage_todos(request.user)
+    is_cashier = _is_cashier(request.user)
+    can_record_pos_cash = _can_record_pos_cash(request.user)
+
+    if request.method == 'POST':
+        if not can_manage_todos:
+            return HttpResponseForbidden()
+        todo_form = TodoForm(request.POST)
+        if todo_form.is_valid():
+            todo = todo_form.save(commit=False)
+            todo.created_by = request.user
+            todo.save()
+            return redirect(f'{reverse("pos_dashboard")}?tab=tasks')
+    else:
+        todo_form = TodoForm()
+
+    active_pos_tab = request.GET.get('tab', 'products')
+    if active_pos_tab in ('cash-in', 'cash-out') and not can_record_pos_cash:
+        active_pos_tab = 'products'
+    elif active_pos_tab == 'tasks' and not can_manage_todos:
+        active_pos_tab = 'products'
+    elif active_pos_tab not in ('products', 'cash-in', 'cash-out', 'tasks'):
+        active_pos_tab = 'products'
+    if todo_form.errors:
+        active_pos_tab = 'tasks'
+
     # Get cached products for faster loading
     products = cache.get('pos_products')
     if not products:
@@ -67,15 +104,27 @@ def pos_dashboard(request):
     for prefix, form in (('in', incoming_form), ('out', outgoing_form)):
         for field_name, field in form.fields.items():
             field.widget.attrs['id'] = f'id_{prefix}_{field_name}'
+
+    pos_todos = Todo.objects.select_related('assigned_to', 'assigned_to__user', 'created_by')
+    if not can_manage_todos:
+        pos_todos = pos_todos.filter(assigned_to__user=request.user)
+    pos_todos = pos_todos.order_by('-created_at')
     
     context = {
         'products': products,
         'categories': categories,
         'page_title': 'POS Dashboard',
-        'can_record_pos_cash': _can_record_pos_cash(request.user),
+        'can_record_pos_cash': can_record_pos_cash,
+        'active_pos_tab': active_pos_tab,
         'incoming_form': incoming_form,
         'outgoing_form': outgoing_form,
         'active_tab': 'in',
+        'todo_form': todo_form,
+        'todo_status_choices': Todo.STATUS_CHOICES,
+        'can_manage_todos': can_manage_todos,
+        'is_cashier': is_cashier,
+        'has_todo_employees': Employee.objects.exists(),
+        'pos_todos': pos_todos,
     }
     return render(request, 'pos/pos4.html', context)
     # return render(request, 'pos/dashboard.html', context)
@@ -932,7 +981,7 @@ def pos_cash_transaction(request):
 
 @login_required
 def employee_todos(request):
-    can_manage_todos = _can_manage_employees(request.user)
+    can_manage_todos = _can_manage_todos(request.user)
 
     if request.method == 'POST':
         if not can_manage_todos:
@@ -949,11 +998,13 @@ def employee_todos(request):
     todos = Todo.objects.select_related('assigned_to', 'assigned_to__user', 'created_by')
     if not can_manage_todos:
         todos = todos.filter(assigned_to__user=request.user)
+    todos = todos.order_by('-created_at')
 
     return render(request, 'pos/employee_todos.html', {
         'form': form,
         'todos': todos,
         'can_create_todos': can_manage_todos,
+        'is_cashier': _is_cashier(request.user),
         'has_employees': Employee.objects.exists(),
         'status_choices': Todo.STATUS_CHOICES,
     })
@@ -963,7 +1014,7 @@ def employee_todos(request):
 @require_http_methods(["POST"])
 def update_todo_status(request, todo_id):
     todos = Todo.objects.all()
-    if not _can_manage_employees(request.user):
+    if not _can_manage_todos(request.user):
         todos = todos.filter(assigned_to__user=request.user)
     todo = get_object_or_404(todos, id=todo_id)
     status = request.POST.get('status')
@@ -972,6 +1023,8 @@ def update_todo_status(request, todo_id):
 
     todo.status = status
     todo.save(update_fields=['status', 'updated_at'])
+    if request.POST.get('from_pos') == '1':
+        return redirect(f'{reverse("pos_dashboard")}?tab=tasks')
     return redirect('employee_todos')
 
 

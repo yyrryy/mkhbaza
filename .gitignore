@@ -4,6 +4,9 @@ __pycache__/
 *.pyd
 
 migrations/
+!pos/migrations/
+pos/migrations/*
+!pos/migrations/0021_todo_price_advance.py
 private_media/
 *.sqlite3
 *.log

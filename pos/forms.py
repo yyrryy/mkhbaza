@@ -33,18 +33,33 @@ class ProductSearchForm(forms.Form):
 class TodoForm(forms.ModelForm):
     class Meta:
         model = Todo
-        fields = ['title', 'description', 'assigned_to', 'due_date']
+        fields = ['title', 'description', 'assigned_to', 'due_date', 'price', 'advance']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'todo-input'}),
             'description': forms.Textarea(attrs={'class': 'todo-input', 'rows': 3}),
             'assigned_to': forms.Select(attrs={'class': 'todo-input'}),
             'due_date': forms.DateInput(attrs={'class': 'todo-input', 'type': 'date'}),
+            'price': forms.NumberInput(attrs={'min': '0', 'step': '0.01', 'inputmode': 'decimal'}),
+            'advance': forms.NumberInput(attrs={'min': '0', 'step': '0.01', 'inputmode': 'decimal'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['assigned_to'].queryset = Employee.objects.select_related('user').order_by('name')
         self.fields['assigned_to'].label_from_instance = lambda employee: employee.name
+        self.fields['price'].label = 'Price'
+        self.fields['advance'].label = 'Advance'
+        if not self.is_bound and self.instance._state.adding:
+            self.initial['price'] = None
+            self.initial['advance'] = None
+
+    def clean(self):
+        cleaned_data = super().clean()
+        price = cleaned_data.get('price')
+        advance = cleaned_data.get('advance')
+        if price is not None and advance is not None and advance > price:
+            self.add_error('advance', 'المبلغ المقدم لا يمكن أن يتجاوز السعر.')
+        return cleaned_data
 
 
 EMPLOYEE_ROLE_CHOICES = [
