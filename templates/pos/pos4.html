@@ -81,6 +81,7 @@
     .cash-dropdown-copy small { color: #7b8493; font-size: .75rem; }
     .cash-dropdown-in .cash-action-icon { background: #e8f7ef; color: #16835d; }
     .cash-dropdown-out .cash-action-icon { background: #fff0ed; color: #c04a4a; }
+    .cash-dropdown-out > .cash-dropdown-summary { cursor: pointer; }
     .cash-dropdown-summary { border-bottom: 1px solid #edf0f4; }
     .cash-dropdown-form { padding: 16px 14px 4px; }
     .cash-action-icon {
@@ -148,6 +149,40 @@
     .cash-destination-help { margin: -7px 0 12px; color: #7b8493; font-size: .78rem; }
     .cash-transaction-error { color: #b42318; }
     .cash-dropdown-form .btn { width: 100%; justify-content: center; }
+    .cash-out-today {
+        overflow: hidden;
+        border: 1px solid #e6eaf0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(37, 50, 75, .06);
+    }
+    .cash-out-today-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 14px;
+        border-bottom: 1px solid #edf0f4;
+    }
+    .cash-out-today-header h2 { margin: 0 0 3px; color: #25324b; font-size: .98rem; }
+    .cash-out-today-header small { color: #7b8493; }
+    .cash-out-today-total { text-align: end; }
+    .cash-out-today-total span { display: block; color: #7b8493; font-size: .75rem; }
+    .cash-out-today-total strong { color: #b42318; font-size: 1rem; }
+    .cash-out-today-list { display: grid; }
+    .cash-out-today-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-bottom: 1px solid #f0f2f5;
+    }
+    .cash-out-today-item:last-child { border-bottom: 0; }
+    .cash-out-today-item strong { display: block; color: #25324b; }
+    .cash-out-today-item small { color: #7b8493; font-size: .78rem; }
+    .cash-out-today-item-amount { flex: 0 0 auto; color: #b42318; font-weight: 700; }
+    .cash-out-today-empty { margin: 0; padding: 18px 14px; color: #7b8493; text-align: center; }
     .pos-dashboard-tabs {
         display: flex;
         gap: 7px;
@@ -375,11 +410,11 @@
              aria-labelledby="pos-tab-cash-out" data-pos-panel="cash-out"
              {% if active_pos_tab != 'cash-out' %}hidden{% endif %}>
     <div class="cash-actions" aria-label="صرف نقدي">
-        <div class="cash-dropdown cash-dropdown-out">
-            <div class="cash-dropdown-summary">
+        <details class="cash-dropdown cash-dropdown-out">
+            <summary class="cash-dropdown-summary">
                 <span class="cash-action-icon"><i class="fas fa-arrow-up"></i></span>
                 <span class="cash-dropdown-copy"><strong> المصاريف</strong><small>تسجيل مبلغ خارج الصندوق</small></span>
-            </div>
+            </summary>
             <form class="cash-dropdown-form" onsubmit="submitCashTransaction(event)">
                 <input name="transaction_type" type="hidden" value="out">
                 <label class="cash-field-label" for="cash-out-amount">المبلغ</label>
@@ -401,7 +436,37 @@
                 <p class="cash-transaction-error" role="alert"></p>
                 <button class="btn btn-success" type="submit">حفظ المصروف</button>
             </form>
-        </div>
+        </details>
+        <section class="cash-out-today" aria-labelledby="cash-out-today-title">
+            <header class="cash-out-today-header">
+                <div>
+                    <h2 id="cash-out-today-title">مصروفات اليوم</h2>
+                    <small>{{ cash_outs_today|length }} حركة</small>
+                </div>
+                <div class="cash-out-today-total">
+                    <span>الإجمالي</span>
+                    <strong>{{ cash_out_total_today|floatformat:2 }} DH</strong>
+                </div>
+            </header>
+            <div class="cash-out-today-list">
+                {% for transaction in cash_outs_today %}
+                <article class="cash-out-today-item">
+                    <div>
+                        <strong>{{ transaction.description }}</strong>
+                        <small>
+                            {% if transaction.category %}{{ transaction.category }} · {% endif %}
+                            {% if transaction.destination_employee %}{{ transaction.destination_employee.name }} · {% endif %}
+                            {% if transaction.destination_supplier %}{{ transaction.destination_supplier.name }} · {% endif %}
+                            {{ transaction.created_at|date:"H:i" }}
+                        </small>
+                    </div>
+                    <span class="cash-out-today-item-amount">{{ transaction.amount|floatformat:2 }} DH</span>
+                </article>
+                {% empty %}
+                <p class="cash-out-today-empty">لا توجد مصروفات مسجلة اليوم.</p>
+                {% endfor %}
+            </div>
+        </section>
     </div>
     </section>
     {% endif %}
@@ -1280,6 +1345,9 @@
             }
             form.reset();
             showToast('تم تسجيل الحركة النقدية', 'success');
+            if (form.querySelector('[name="transaction_type"]')?.value === 'out') {
+                window.location.reload();
+            }
         })
         .catch(error => {
             errorElement.textContent = error.message;

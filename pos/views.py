@@ -109,6 +109,19 @@ def pos_dashboard(request):
     if not can_manage_todos:
         pos_todos = pos_todos.filter(assigned_to__user=request.user)
     pos_todos = pos_todos.order_by('-created_at')
+
+    cash_outs_today = MoneyTransaction.objects.none()
+    cash_out_total_today = Decimal('0.00')
+    if can_record_pos_cash:
+        cash_outs_today = (
+            MoneyTransaction.objects.filter(
+                transaction_type='out',
+                created_at__date=timezone.localdate(),
+            )
+            .select_related('destination_employee', 'destination_supplier')
+            .order_by('-created_at')
+        )
+        cash_out_total_today = cash_outs_today.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     
     context = {
         'products': products,
@@ -125,6 +138,8 @@ def pos_dashboard(request):
         'is_cashier': is_cashier,
         'has_todo_employees': Employee.objects.exists(),
         'pos_todos': pos_todos,
+        'cash_outs_today': cash_outs_today,
+        'cash_out_total_today': cash_out_total_today,
     }
     return render(request, 'pos/pos4.html', context)
     # return render(request, 'pos/dashboard.html', context)
