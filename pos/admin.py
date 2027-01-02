@@ -1,11 +1,6 @@
+from django.apps import apps
 from django.contrib import admin
 
-# Register your models here.
 
-from . import models
-admin.site.register(models.Product)
-admin.site.register(models.Employee)
-admin.site.register(models.Category)
-
-admin.site.register(models.Ingredient)
-admin.site.register(models.IngredientLog)
+for model in apps.get_app_config("pos").get_models():
+    admin.site.register(model)
